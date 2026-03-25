@@ -40,7 +40,7 @@ create table public.topics (
   user_id uuid references public.profiles on delete cascade not null,
   name text not null,
   description text not null default '',
-  embedding vector(1536),
+  embedding extensions.vector(1536),
   is_public boolean default false not null,
   is_collaborative boolean default false not null,
   source_config jsonb default '{}'::jsonb not null,
@@ -62,7 +62,7 @@ create table public.finds (
   source_url text,
   published_at timestamptz,
   ai_summary text,
-  embedding vector(1536),
+  embedding extensions.vector(1536),
   relevance_score float default 0 not null,
   quality_score float default 0 not null,
   duration int, -- seconds, for video/podcast
@@ -148,8 +148,8 @@ create table public.push_tokens (
 -- ============================================================
 
 -- Vector similarity indexes (ivfflat)
-create index on public.topics using ivfflat (embedding vector_cosine_ops) with (lists = 100);
-create index on public.finds using ivfflat (embedding vector_cosine_ops) with (lists = 100);
+create index on public.topics using ivfflat (embedding extensions.vector_cosine_ops) with (lists = 100);
+create index on public.finds using ivfflat (embedding extensions.vector_cosine_ops) with (lists = 100);
 
 -- Query performance indexes
 create index idx_finds_topic_status on public.finds (topic_id, status);

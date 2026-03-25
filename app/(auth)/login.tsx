@@ -1,9 +1,22 @@
 import { palette } from '@/constants/Colors';
 import { useAuth } from '@/lib/auth';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 export default function LoginScreen() {
   const { signInWithGoogle, signInWithApple, signInWithGithub } = useAuth();
+  const [loading, setLoading] = useState<string | null>(null);
+
+  const handlePress = async (provider: string, fn: () => Promise<void>) => {
+    setLoading(provider);
+    try {
+      await fn();
+    } catch (err) {
+      console.error(`${provider} sign-in error:`, err);
+    } finally {
+      setLoading(null);
+    }
+  };
 
   return (
     <View style={styles.container}>
@@ -13,34 +26,49 @@ export default function LoginScreen() {
           Your visual knowledge{'\n'}curation engine
         </Text>
         <Text style={styles.description}>
-          Define topics, discover content daily, and build{'\n'}a living map of everything worth knowing.
+          Pick topics, discover content daily, and build{'\n'}a living map of everything worth knowing.
         </Text>
       </View>
 
       <View style={styles.buttons}>
         <Pressable
           style={[styles.button, styles.googleButton]}
-          onPress={signInWithGoogle}
+          onPress={() => handlePress('google', signInWithGoogle)}
+          disabled={!!loading}
         >
-          <Text style={styles.buttonText}>Continue with Google</Text>
+          {loading === 'google' ? (
+            <ActivityIndicator color={palette.bgPrimary} />
+          ) : (
+            <Text style={styles.buttonText}>Continue with Google</Text>
+          )}
         </Pressable>
 
         {Platform.OS === 'ios' && (
           <Pressable
             style={[styles.button, styles.appleButton]}
-            onPress={signInWithApple}
+            onPress={() => handlePress('apple', signInWithApple)}
+            disabled={!!loading}
           >
-            <Text style={[styles.buttonText, styles.appleButtonText]}>
-              Continue with Apple
-            </Text>
+            {loading === 'apple' ? (
+              <ActivityIndicator color={palette.black} />
+            ) : (
+              <Text style={[styles.buttonText, styles.appleButtonText]}>
+                Continue with Apple
+              </Text>
+            )}
           </Pressable>
         )}
 
         <Pressable
           style={[styles.button, styles.githubButton]}
-          onPress={signInWithGithub}
+          onPress={() => handlePress('github', signInWithGithub)}
+          disabled={!!loading}
         >
-          <Text style={styles.buttonText}>Continue with GitHub</Text>
+          {loading === 'github' ? (
+            <ActivityIndicator color={palette.white} />
+          ) : (
+            <Text style={[styles.buttonText, styles.githubButtonText]}>Continue with GitHub</Text>
+          )}
         </Pressable>
       </View>
 
@@ -112,6 +140,9 @@ const styles = StyleSheet.create({
   },
   appleButtonText: {
     color: palette.black,
+  },
+  githubButtonText: {
+    color: palette.white,
   },
   terms: {
     fontSize: 12,

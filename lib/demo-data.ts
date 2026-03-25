@@ -22,7 +22,10 @@ export const DEMO_USER_ID = 'demo-user-0001';
 export const demoProfile: Profile = {
   id: DEMO_USER_ID,
   username: 'jalen',
+  display_name: null,
   avatar_url: null,
+  onboarding_completed: true,
+  preferred_content_types: ['article', 'video'],
   created_at: days(30),
 };
 

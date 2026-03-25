@@ -34,7 +34,80 @@ export type SourceType =
 export interface Profile {
   id: string;
   username: string;
+  display_name: string | null;
   avatar_url: string | null;
+  onboarding_completed: boolean;
+  preferred_content_types: ContentType[];
+  created_at: string;
+}
+
+// ---------- Topic catalog (curated onboarding interests) ----------
+
+export type TopicDomain = 'tech' | 'science' | 'business' | 'creative' | 'lifestyle' | 'general';
+
+export interface TopicCatalogItem {
+  id: string;
+  name: string;
+  description: string;
+  emoji: string;
+  domain: TopicDomain;
+  sort_order: number;
+  is_active: boolean;
+  created_at: string;
+}
+
+// ---------- Canonical find (global content) ----------
+
+export interface CanonicalFind {
+  id: string;
+  url: string;
+  title: string;
+  source_name: string;
+  source_url: string | null;
+  published_at: string | null;
+  content_type: ContentType;
+  ai_summary: string | null;
+  embedding: number[] | null;
+  duration: number | null;
+  abstract: string | null;
+  citation_count: number | null;
+  created_at: string;
+  updated_at: string;
+}
+
+// ---------- Topic-find link (many-to-many) ----------
+
+export interface TopicFind {
+  topic_id: string;
+  find_id: string;
+  relevance_score: number;
+  quality_score: number;
+  match_reason: Record<string, unknown>;
+  first_seen_at: string;
+  surfaced_by: string | null;
+}
+
+// ---------- Per-user state on a topic-find pair ----------
+
+export interface TopicFindState {
+  topic_id: string;
+  find_id: string;
+  user_id: string;
+  status: FindStatus;
+  reviewed_at: string | null;
+  boosted: boolean;
+  notes: string | null;
+}
+
+// ---------- User topic selection ----------
+
+export interface UserTopicSelection {
+  id: string;
+  user_id: string;
+  topic_id: string;
+  catalog_id: string | null;
+  is_custom: boolean;
+  display_order: number;
   created_at: string;
 }
 
@@ -143,6 +216,14 @@ export interface TopicWithCounts extends Topic {
 
 export interface FindWithTopic extends Find {
   topic: Pick<Topic, 'id' | 'name'>;
+}
+
+// Canonical find joined with topic-level scores and user state
+export interface TopicFindRow extends CanonicalFind {
+  relevance_score: number;
+  quality_score: number;
+  status: FindStatus;
+  reviewed_at: string | null;
 }
 
 export interface ProfileWithTopics extends Profile {

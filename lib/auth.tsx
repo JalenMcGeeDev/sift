@@ -1,4 +1,5 @@
 import { DEMO_USER_ID, demoProfile, isDemoMode } from '@/lib/demo-data';
+import { signInWithGoogle as googleSignIn } from '@/lib/google-auth';
 import { supabase } from '@/lib/supabase';
 import type { Profile } from '@/lib/types';
 import { Session, User } from '@supabase/supabase-js';
@@ -85,7 +86,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (error) throw error;
   }, [demo]);
 
-  const signInWithGoogle = useCallback(() => signInWithOAuth('google'), [signInWithOAuth]);
+  const signInWithGoogle = useCallback(async () => {
+    if (demo) return;
+    await googleSignIn();
+  }, [demo]);
   const signInWithApple = useCallback(() => signInWithOAuth('apple'), [signInWithOAuth]);
   const signInWithGithub = useCallback(() => signInWithOAuth('github'), [signInWithOAuth]);
 
@@ -121,7 +125,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     profile,
     isLoading,
     isAuthenticated: demo ? true : !!session?.user,
-    needsOnboarding: demo ? false : (!!session?.user && !profile?.username),
+    needsOnboarding: demo ? false : (!!session?.user && !profile?.onboarding_completed),
     isDemo: demo,
     signInWithGoogle,
     signInWithApple,

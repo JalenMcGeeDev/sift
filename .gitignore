@@ -15,7 +15,6 @@ expo-env.d.ts
 
 # Service account keys / secrets
 find-f5f66-firebase-adminsdk-fbsvc-394fe96d85.json
-google-services.json
 
 # Native
 .kotlin/

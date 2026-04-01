@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "767526118144",
+    "project_id": "find-f5f66",
+    "storage_bucket": "find-f5f66.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:767526118144:android:970352e1c20652cfc109e5",
+        "android_client_info": {
+          "package_name": "app.find.mobile"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCMQkjWJQ00PO4x0ev5PVn52v63j9-pJac"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

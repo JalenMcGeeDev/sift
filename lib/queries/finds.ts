@@ -1,372 +1,523 @@
 import { useAuth } from '@/lib/auth';
-import { demoFinds, demoTopics, isDemoMode } from '@/lib/demo-data';
+import {
+    demoChatMessages,
+    demoPastSessions,
+    demoTodayFind,
+    demoTodayGroup,
+    isDemoMode,
+} from '@/lib/demo-data';
+import { useRealtimeMessages } from '@/lib/hooks/useRealtimeMessages';
 import { supabase } from '@/lib/supabase';
-import type { CanonicalFind, Find, FindStatus, TopicFindRow } from '@/lib/types';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { ChatMessage, Find, Group, PastSession, ReactionEmoji, ReactionSummary } from '@/lib/types';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCallback, useEffect, useRef } from 'react';
 
-// --------------- Helpers to map Supabase joined rows → flat TopicFindRow ---------------
-function mapTopicFindRow(row: any): TopicFindRow {
-  const cf = row.canonical_finds ?? row;
-  return {
-    id: cf.id,
-    url: cf.url ?? cf.canonical_url,
-    title: cf.title,
-    source_name: cf.source_name,
-    source_url: cf.source_url ?? null,
-    published_at: cf.published_at ?? null,
-    content_type: cf.content_type ?? cf.type,
-    ai_summary: cf.ai_summary ?? null,
-    embedding: null,
-    duration: cf.duration ?? null,
-    abstract: cf.abstract ?? null,
-    citation_count: cf.citation_count ?? null,
-    created_at: cf.created_at,
-    updated_at: cf.updated_at ?? cf.created_at,
-    relevance_score: row.relevance_score ?? 0,
-    quality_score: row.quality_score ?? 0,
-    status: row.topic_find_state?.[0]?.status ?? 'new',
-    reviewed_at: row.topic_find_state?.[0]?.reviewed_at ?? null,
-  };
-}
-
-// --------------- Topic feed ---------------
-export function useTopicFinds(topicId: string, status?: FindStatus) {
+export function useTodayFind() {
   const { user } = useAuth();
-  const demo = isDemoMode();
 
   return useQuery({
-    queryKey: ['topic-finds', topicId, status],
-    queryFn: async (): Promise<TopicFindRow[]> => {
-      if (demo) {
-        let results = demoFinds.filter((f) => f.topic_id === topicId);
-        if (status) results = results.filter((f) => f.status === status);
-        return results
-          .sort((a, b) => (b.relevance_score ?? 0) - (a.relevance_score ?? 0))
-          .map((f) => ({
-            id: f.id,
-            url: f.url,
-            title: f.title,
-            source_name: f.source_name,
-            source_url: f.source_url,
-            published_at: f.published_at,
-            content_type: f.type,
-            ai_summary: f.ai_summary,
-            embedding: null,
-            duration: f.duration,
-            abstract: f.abstract,
-            citation_count: f.citation_count,
-            created_at: f.created_at,
-            updated_at: f.created_at,
-            relevance_score: f.relevance_score,
-            quality_score: f.quality_score,
-            status: f.status,
-            reviewed_at: f.reviewed_at,
-          }));
-      }
+    queryKey: ['today-find'],
+    queryFn: async (): Promise<Find | null> => {
+      if (isDemoMode()) return demoTodayFind;
+      if (!user) return null;
 
-      if (!user) return [];
-
-      // Join topic_finds → canonical_finds, left join user state
-      let query = supabase
-        .from('topic_finds')
+      // Join daily_find_deliveries → finds to get the full find record
+      const { data, error } = await supabase
+        .from('daily_find_deliveries')
         .select(`
-          relevance_score,
-          quality_score,
-          canonical_finds!inner (
-            id, url, title, source_name, source_url, published_at,
-            content_type, ai_summary, duration, abstract, citation_count,
-            created_at, updated_at
-          ),
-          topic_find_state (status, reviewed_at)
+          delivered_at,
+          chat_closes_at,
+          find:finds (
+            id, title, url, content_type, thumbnail_url,
+            source_name, category, prompts
+          )
         `)
-        .eq('topic_id', topicId)
-        .eq('topic_find_state.user_id', user.id)
-        .order('relevance_score', { ascending: false });
+        .eq('user_id', user.id)
+        .gte('delivered_at', new Date(Date.now() - 86400000).toISOString())
+        .order('delivered_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
 
-      if (status) {
-        query = query.eq('topic_find_state.status', status);
-      }
-
-      const { data, error } = await query;
       if (error) throw error;
-      return (data ?? []).map(mapTopicFindRow);
+      if (!data?.find) return null;
+
+      // Flatten the join into a DailyFind shape
+      const find = data.find as any;
+      return {
+        id: find.id,
+        title: find.title,
+        url: find.url,
+        content_type: find.content_type,
+        thumbnail_url: find.thumbnail_url,
+        source_name: find.source_name,
+        category: find.category,
+        prompts: find.prompts,
+        delivered_at: data.delivered_at,
+        chat_closes_at: data.chat_closes_at,
+      } as Find;
     },
-    enabled: !!topicId,
+    enabled: isDemoMode() || !!user,
   });
 }
 
-// --------------- Keep old useFinds as an alias for backwards compat ---------------
-export function useFinds(topicId: string, status?: FindStatus) {
-  const demo = isDemoMode();
+export function useFindById(findId?: string) {
+  return useQuery({
+    queryKey: ['find', findId],
+    queryFn: async (): Promise<Find | null> => {
+      if (!findId) return null;
+
+      const { data, error } = await supabase
+        .from('finds')
+        .select('id, title, url, content_type, thumbnail_url, source_name, category, prompts')
+        .eq('id', findId)
+        .maybeSingle();
+
+      if (error) throw error;
+      if (!data) return null;
+
+      return {
+        id: data.id,
+        title: data.title,
+        url: data.url,
+        content_type: data.content_type,
+        thumbnail_url: data.thumbnail_url,
+        source_name: data.source_name,
+        category: data.category,
+        prompts: data.prompts,
+        delivered_at: '',
+        chat_closes_at: '',
+      } as Find;
+    },
+    enabled: !!findId,
+  });
+}
+
+export function useTodayGroup() {
+  const { user } = useAuth();
 
   return useQuery({
-    queryKey: ['finds', topicId, status],
-    queryFn: async (): Promise<Find[]> => {
-      if (demo) {
-        let results = demoFinds.filter((f) => f.topic_id === topicId);
-        if (status) results = results.filter((f) => f.status === status);
-        return results.sort((a, b) => (b.relevance_score ?? 0) - (a.relevance_score ?? 0));
-      }
+    queryKey: ['today-group'],
+    queryFn: async (): Promise<Group | null> => {
+      if (isDemoMode()) return demoTodayGroup;
+      if (!user) return null;
 
-      let query = supabase
-        .from('finds')
+      // Find groups the user belongs to via group_members
+      const { data: memberships, error: memErr } = await supabase
+        .from('group_members')
+        .select('group_id')
+        .eq('user_id', user.id);
+
+      if (memErr) throw memErr;
+      if (!memberships?.length) return null;
+
+      const groupIds = memberships.map((m: { group_id: string }) => m.group_id);
+
+      // Get the most recent open group
+      const { data: group, error: grpErr } = await supabase
+        .from('groups')
         .select('*')
-        .eq('topic_id', topicId)
-        .order('relevance_score', { ascending: false });
+        .in('id', groupIds)
+        .eq('is_closed', false)
+        .gte('created_at', new Date(Date.now() - 86400000).toISOString())
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
 
-      if (status) {
-        query = query.eq('status', status);
+      if (grpErr) throw grpErr;
+      if (!group) return null;
+
+      // Get group members with profile info
+      const { data: members, error: profileErr } = await supabase
+        .from('group_members')
+        .select('user_id, profile:profiles(id, first_name, last_name, avatar_url)')
+        .eq('group_id', group.id);
+
+      if (profileErr) throw profileErr;
+
+      return {
+        id: group.id,
+        find_id: group.find_id,
+        members: (members ?? []).map((m: any) => ({
+          id: m.profile.id,
+          first_name: m.profile.first_name,
+          last_name: m.profile.last_name ?? '',
+          avatar_url: m.profile.avatar_url,
+        })),
+        created_at: group.created_at,
+        closes_at: group.closes_at,
+        is_closed: group.is_closed,
+      } as Group;
+    },
+    enabled: isDemoMode() || !!user,
+  });
+}
+
+export function useChatMessages(groupId: string) {
+  const { user } = useAuth();
+  const queryKey = ['chat-messages', groupId];
+
+  // Live subscription instead of 10-second polling
+  useRealtimeMessages(groupId, 'chat_messages', queryKey);
+
+  return useQuery({
+    queryKey,
+    queryFn: async (): Promise<ChatMessage[]> => {
+      if (isDemoMode()) return demoChatMessages.filter((m) => m.group_id === groupId);
+
+      const { data, error } = await supabase
+        .from('chat_messages')
+        .select('*')
+        .eq('group_id', groupId)
+        .order('created_at', { ascending: true });
+
+      if (error) throw error;
+      const messages: ChatMessage[] = data ?? [];
+
+      if (!messages.length) return messages;
+
+      const messageIds = messages.map((m) => m.id);
+      const uid = user?.id;
+
+      // Fetch reactions for all messages in this group
+      const { data: reactions } = await supabase
+        .from('chat_message_reactions')
+        .select('message_id, user_id, emoji')
+        .in('message_id', messageIds);
+
+      // Build reaction summaries per message
+      const reactionMap = new Map<string, ReactionSummary[]>();
+      for (const r of reactions ?? []) {
+        if (!reactionMap.has(r.message_id)) reactionMap.set(r.message_id, []);
+        const summaries = reactionMap.get(r.message_id)!;
+        const existing = summaries.find((s) => s.emoji === r.emoji);
+        if (existing) {
+          existing.count += 1;
+          if (r.user_id === uid) existing.includesUser = true;
+        } else {
+          summaries.push({ emoji: r.emoji, count: 1, includesUser: r.user_id === uid });
+        }
       }
 
-      const { data, error } = await query;
+      // Fetch parent messages for replies
+      const replyIds = messages.filter((m) => m.reply_to_id).map((m) => m.reply_to_id!);
+      const replyMap = new Map<string, { content: string; user_id: string }>();
+      if (replyIds.length) {
+        const { data: parents } = await supabase
+          .from('chat_messages')
+          .select('id, content, user_id')
+          .in('id', replyIds);
+        for (const p of parents ?? []) {
+          replyMap.set(p.id, { content: p.content, user_id: p.user_id });
+        }
+      }
+
+      return messages.map((m) => ({
+        ...m,
+        reactions: reactionMap.get(m.id) ?? [],
+        reply_to: m.reply_to_id ? replyMap.get(m.reply_to_id) ?? null : null,
+      }));
+    },
+    enabled: !!groupId,
+  });
+}
+
+// ─── Toggle reaction on a chat message ──────────────────────
+
+export function useToggleChatReaction() {
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
+
+  return useCallback(async (messageId: string, emoji: ReactionEmoji, groupId: string) => {
+    if (!user || isDemoMode()) {
+      // Optimistic toggle for demo
+      const queryKey = ['chat-messages', groupId];
+      queryClient.setQueryData<ChatMessage[]>(queryKey, (prev) => {
+        if (!prev) return prev;
+        return prev.map((m) => {
+          if (m.id !== messageId) return m;
+          const reactions = [...(m.reactions ?? [])];
+          const idx = reactions.findIndex((r) => r.emoji === emoji);
+          if (idx >= 0 && reactions[idx].includesUser) {
+            if (reactions[idx].count <= 1) reactions.splice(idx, 1);
+            else reactions[idx] = { ...reactions[idx], count: reactions[idx].count - 1, includesUser: false };
+          } else if (idx >= 0) {
+            reactions[idx] = { ...reactions[idx], count: reactions[idx].count + 1, includesUser: true };
+          } else {
+            reactions.push({ emoji, count: 1, includesUser: true });
+          }
+          return { ...m, reactions };
+        });
+      });
+      return;
+    }
+
+    // Check if reaction already exists
+    const { data: existing } = await supabase
+      .from('chat_message_reactions')
+      .select('id')
+      .eq('message_id', messageId)
+      .eq('user_id', user.id)
+      .eq('emoji', emoji)
+      .maybeSingle();
+
+    if (existing) {
+      await supabase.from('chat_message_reactions').delete().eq('id', existing.id);
+    } else {
+      await supabase.from('chat_message_reactions').insert({
+        message_id: messageId,
+        user_id: user.id,
+        emoji,
+      });
+    }
+  }, [user, queryClient]);
+}
+
+export function usePastSessions() {
+  const { user } = useAuth();
+
+  return useQuery({
+    queryKey: ['past-sessions'],
+    queryFn: async (): Promise<PastSession[]> => {
+      if (isDemoMode()) return demoPastSessions;
+      if (!user) return [];
+
+      const { data, error } = await supabase
+        .from('past_sessions')
+        .select('*')
+        .eq('user_id', user.id)
+        .order('date', { ascending: false });
+
       if (error) throw error;
       return data ?? [];
     },
-    enabled: !!topicId,
+    enabled: isDemoMode() || !!user,
   });
 }
 
-// --------------- All new finds across topics ---------------
-export function useNewFinds() {
+// ─── Read tracking ──────────────────────────────────────────
+
+const DEMO_READ_KEY = '@find/read_finds';
+
+export function useReadFinds() {
   const { user } = useAuth();
-  const demo = isDemoMode();
 
   return useQuery({
-    queryKey: ['finds', 'new', 'all'],
-    queryFn: async (): Promise<(Find & { topic_name: string })[]> => {
-      if (demo) {
-        return demoFinds
-          .filter((f) => f.status === 'new')
-          .map((f) => ({
-            ...f,
-            topic_name: demoTopics.find((t) => t.id === f.topic_id)?.name ?? '',
-          }))
-          .sort((a, b) => (b.relevance_score ?? 0) - (a.relevance_score ?? 0));
+    queryKey: ['read-finds'],
+    queryFn: async (): Promise<Set<string>> => {
+      if (isDemoMode()) {
+        const raw = await AsyncStorage.getItem(DEMO_READ_KEY);
+        return new Set(raw ? JSON.parse(raw) : []);
       }
-
-      if (!user) return [];
+      if (!user) return new Set();
 
       const { data, error } = await supabase
-        .from('finds')
-        .select('*, topics!inner(name, user_id)')
-        .eq('status', 'new')
-        .eq('topics.user_id', user.id)
-        .order('relevance_score', { ascending: false });
+        .from('find_reads')
+        .select('find_id')
+        .eq('user_id', user.id);
 
       if (error) throw error;
-
-      return (data ?? []).map((f: any) => ({
-        ...f,
-        topic_name: f.topics?.name ?? '',
-      }));
+      return new Set((data ?? []).map((r: { find_id: string }) => r.find_id));
     },
-    enabled: demo || !!user,
+    enabled: isDemoMode() || !!user,
   });
 }
 
-export function useNewFindsByTopic() {
-  const { user } = useAuth();
-  const demo = isDemoMode();
-
-  return useQuery({
-    queryKey: ['finds', 'new', 'grouped'],
-    queryFn: async () => {
-      if (demo) {
-        const grouped = new Map<string, { topicId: string; topicName: string; finds: Find[] }>();
-        for (const f of demoFinds.filter((f) => f.status === 'new')) {
-          const topic = demoTopics.find((t) => t.id === f.topic_id);
-          if (!topic) continue;
-          if (!grouped.has(topic.id)) {
-            grouped.set(topic.id, { topicId: topic.id, topicName: topic.name, finds: [] });
-          }
-          grouped.get(topic.id)!.finds.push(f);
-        }
-        return Array.from(grouped.values());
-      }
-
-      if (!user) return [];
-
-      const { data, error } = await supabase
-        .from('finds')
-        .select('*, topics!inner(id, name, user_id)')
-        .eq('status', 'new')
-        .eq('topics.user_id', user.id)
-        .order('relevance_score', { ascending: false });
-
-      if (error) throw error;
-
-      const grouped = new Map<string, { topicId: string; topicName: string; finds: Find[] }>();
-      for (const f of data ?? []) {
-        const topicId = (f as any).topics?.id;
-        const topicName = (f as any).topics?.name ?? '';
-        if (!grouped.has(topicId)) {
-          grouped.set(topicId, { topicId, topicName, finds: [] });
-        }
-        grouped.get(topicId)!.finds.push(f as Find);
-      }
-
-      return Array.from(grouped.values());
-    },
-    enabled: demo || !!user,
-  });
-}
-
-// --------------- Update find state (new schema: topic_find_state) ---------------
-export function useUpdateFindStatus() {
+export function useMarkFindAsRead() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
-  const demo = isDemoMode();
 
-  return useMutation({
-    mutationFn: async ({
-      id,
-      topicId,
-      status,
-    }: {
-      id: string;
-      topicId?: string;
-      status: FindStatus;
-    }) => {
-      if (demo) {
-        const find = demoFinds.find((f) => f.id === id);
-        if (find) {
-          find.status = status;
-          find.reviewed_at = new Date().toISOString();
-        }
-        return;
-      }
+  return async (findId: string) => {
+    // Optimistic update
+    queryClient.setQueryData<Set<string>>(['read-finds'], (prev) => {
+      const next = new Set(prev);
+      next.add(findId);
+      return next;
+    });
 
-      if (!user) throw new Error('Not authenticated');
+    if (isDemoMode()) {
+      const raw = await AsyncStorage.getItem(DEMO_READ_KEY);
+      const ids: string[] = raw ? JSON.parse(raw) : [];
+      if (!ids.includes(findId)) ids.push(findId);
+      await AsyncStorage.setItem(DEMO_READ_KEY, JSON.stringify(ids));
+      return;
+    }
+    if (!user) return;
 
-      // Upsert into topic_find_state
-      if (topicId) {
-        const { error } = await supabase
-          .from('topic_find_state')
-          .upsert({
-            topic_id: topicId,
-            find_id: id,
-            user_id: user.id,
-            status,
-            reviewed_at: new Date().toISOString(),
+    await supabase
+      .from('find_reads')
+      .upsert({ user_id: user.id, find_id: findId }, { onConflict: 'user_id,find_id' });
+  };
+}
+
+// ─── User ratings (for sorting) ─────────────────────────────
+
+export function useUserRatings() {
+  const { user } = useAuth();
+
+  return useQuery({
+    queryKey: ['user-ratings'],
+    queryFn: async (): Promise<Map<string, number>> => {
+      if (isDemoMode()) return new Map();
+      if (!user) return new Map();
+
+      const { data, error } = await supabase
+        .from('find_ratings')
+        .select('find_id, rating')
+        .eq('user_id', user.id);
+
+      if (error) throw error;
+      const map = new Map<string, number>();
+      (data ?? []).forEach((r: { find_id: string; rating: number }) => map.set(r.find_id, r.rating));
+      return map;
+    },
+    enabled: isDemoMode() || !!user,
+  });
+}
+
+// ─── Rate a find ────────────────────────────────────────────
+
+export function useRateFind() {
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
+
+  return async (findId: string, rating: number) => {
+    if (isDemoMode()) {
+      queryClient.setQueryData<Map<string, number>>(['user-ratings'], (old) => {
+        const next = new Map(old ?? []);
+        next.set(findId, rating);
+        return next;
+      });
+      return;
+    }
+    if (!user) return;
+
+    // Optimistic update
+    queryClient.setQueryData<Map<string, number>>(['user-ratings'], (old) => {
+      const next = new Map(old ?? []);
+      next.set(findId, rating);
+      return next;
+    });
+
+    await supabase
+      .from('find_ratings')
+      .upsert({ user_id: user.id, find_id: findId, rating }, { onConflict: 'user_id,find_id' });
+  };
+}
+
+// ─── Request bonus find (low-rating recovery) ───────────────
+
+export function useRequestBonusFind() {
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
+
+  return async (): Promise<boolean> => {
+    if (isDemoMode() || !user) return false;
+
+    const { error } = await supabase.rpc('deliver_bonus_find');
+    if (error) return false;
+
+    // Refresh the feed so the new find appears
+    queryClient.invalidateQueries({ queryKey: ['today-friend-finds'] });
+    queryClient.invalidateQueries({ queryKey: ['today-friend-find'] });
+    return true;
+  };
+}
+
+// ─── Group message counts ───────────────────────────────────
+
+export function useGroupMessageCounts() {
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
+  const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
+
+  const queryKey = ['group-message-counts'];
+
+  // Realtime: increment count on new messages, decrement on deletes
+  useEffect(() => {
+    if (isDemoMode() || !user) return;
+
+    const channel = supabase
+      .channel('friend-msg-counts')
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'friend_chat_messages',
+        },
+        (payload) => {
+          const groupId = (payload.new as any).group_id as string;
+          queryClient.setQueryData<Map<string, number>>(queryKey, (prev) => {
+            if (!prev) return prev;
+            const next = new Map(prev);
+            next.set(groupId, (next.get(groupId) ?? 0) + 1);
+            return next;
           });
-        if (error) throw error;
-      } else {
-        // Fallback: update old finds table for legacy compat
-        const { error } = await supabase
-          .from('finds')
-          .update({ status, reviewed_at: new Date().toISOString() })
-          .eq('id', id);
-        if (error) throw error;
+        },
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: 'DELETE',
+          schema: 'public',
+          table: 'friend_chat_messages',
+        },
+        (payload) => {
+          const groupId = (payload.old as any).group_id as string;
+          if (!groupId) return;
+          queryClient.setQueryData<Map<string, number>>(queryKey, (prev) => {
+            if (!prev) return prev;
+            const next = new Map(prev);
+            const current = next.get(groupId) ?? 0;
+            if (current > 0) next.set(groupId, current - 1);
+            return next;
+          });
+        },
+      )
+      .subscribe();
+
+    channelRef.current = channel;
+
+    return () => {
+      if (channelRef.current) {
+        supabase.removeChannel(channelRef.current);
+        channelRef.current = null;
       }
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['finds'] });
-      queryClient.invalidateQueries({ queryKey: ['topic-finds'] });
-      queryClient.invalidateQueries({ queryKey: ['topics'] });
-    },
-  });
-}
-
-// --------------- Topic overlap (for connection screen) ---------------
-export function useTopicOverlap(topicAId: string, topicBId: string) {
-  const demo = isDemoMode();
+    };
+  }, [user?.id]);
 
   return useQuery({
-    queryKey: ['topic-overlap', topicAId, topicBId],
-    queryFn: async (): Promise<TopicFindRow[]> => {
-      if (demo) return []; // demo uses edge maps, not this query
+    queryKey,
+    queryFn: async (): Promise<Map<string, number>> => {
+      if (isDemoMode()) return new Map();
+      if (!user) return new Map();
 
-      // Self-join: finds that appear in both topics
-      const { data: sharedFindIds, error: err1 } = await supabase
-        .from('topic_finds')
-        .select('find_id')
-        .eq('topic_id', topicAId);
+      // Get all friend groups the user belongs to
+      const { data: memberships, error: memErr } = await supabase
+        .from('friend_group_members')
+        .select('group_id')
+        .eq('user_id', user.id);
 
-      if (err1) throw err1;
+      if (memErr) throw memErr;
+      if (!memberships?.length) return new Map();
 
-      const idsInA = (sharedFindIds ?? []).map((r: any) => r.find_id);
-      if (idsInA.length === 0) return [];
+      const groupIds = memberships.map((m: { group_id: string }) => m.group_id);
 
-      const { data, error: err2 } = await supabase
-        .from('topic_finds')
-        .select(`
-          relevance_score,
-          quality_score,
-          canonical_finds!inner (
-            id, url, title, source_name, source_url, published_at,
-            content_type, ai_summary, duration, abstract, citation_count,
-            created_at, updated_at
-          )
-        `)
-        .eq('topic_id', topicBId)
-        .in('find_id', idsInA)
-        .order('relevance_score', { ascending: false });
-
-      if (err2) throw err2;
-      return (data ?? []).map(mapTopicFindRow);
-    },
-    enabled: !!topicAId && !!topicBId,
-  });
-}
-
-// --------------- Single find ---------------
-export function useFind(id: string) {
-  const demo = isDemoMode();
-
-  return useQuery({
-    queryKey: ['find', id],
-    queryFn: async (): Promise<Find | null> => {
-      if (demo) return demoFinds.find((f) => f.id === id) ?? null;
-
+      // Count messages per group
       const { data, error } = await supabase
-        .from('finds')
-        .select('*')
-        .eq('id', id)
-        .single();
+        .from('friend_chat_messages')
+        .select('group_id')
+        .in('group_id', groupIds);
 
       if (error) throw error;
-      return data;
+
+      const counts = new Map<string, number>();
+      (data ?? []).forEach((m: { group_id: string }) => {
+        counts.set(m.group_id, (counts.get(m.group_id) ?? 0) + 1);
+      });
+      return counts;
     },
-    enabled: !!id,
-  });
-}
-
-export function useCanonicalFind(id: string) {
-  const demo = isDemoMode();
-
-  return useQuery({
-    queryKey: ['canonical-find', id],
-    queryFn: async (): Promise<CanonicalFind | null> => {
-      if (demo) {
-        const f = demoFinds.find((f) => f.id === id);
-        if (!f) return null;
-        return {
-          id: f.id,
-          url: f.url,
-          title: f.title,
-          source_name: f.source_name,
-          source_url: f.source_url,
-          published_at: f.published_at,
-          content_type: f.type,
-          ai_summary: f.ai_summary,
-          embedding: null,
-          duration: f.duration,
-          abstract: f.abstract,
-          citation_count: f.citation_count,
-          created_at: f.created_at,
-          updated_at: f.created_at,
-        };
-      }
-
-      const { data, error } = await supabase
-        .from('canonical_finds')
-        .select('*')
-        .eq('id', id)
-        .single();
-
-      if (error) throw error;
-      return data;
-    },
-    enabled: !!id,
+    enabled: isDemoMode() || !!user,
   });
 }

@@ -1,0 +1,801 @@
+import { useAuth } from '@/lib/auth';
+import {
+    demoFriendChatMessages,
+    demoFriendships,
+    demoPastFriendSessions,
+    demoTodayFriendFind,
+    demoTodayFriendGroup,
+    isDemoMode,
+} from '@/lib/demo-data';
+import { formatDisplayName } from '@/lib/format-name';
+import { useRealtimeMessages } from '@/lib/hooks/useRealtimeMessages';
+import { supabase } from '@/lib/supabase';
+import type {
+    Find,
+    FriendChatMessage,
+    FriendGroup,
+    FriendSession,
+    Friendship,
+    ReactionEmoji,
+    ReactionSummary,
+} from '@/lib/types';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCallback, useEffect, useRef } from 'react';
+
+/** Midnight local time today, as ISO string (for Supabase date filters). */
+function startOfTodayISO() {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  return d.toISOString();
+}
+
+// ─── Today's friend find ────────────────────────────────────
+
+export function useTodayFriendFind() {
+  const { user } = useAuth();
+
+  return useQuery({
+    queryKey: ['today-friend-find'],
+    queryFn: async (): Promise<Find | null> => {
+      if (isDemoMode()) return demoTodayFriendFind;
+      if (!user) return null;
+
+      const { data, error } = await supabase
+        .from('friend_find_deliveries')
+        .select(`
+          delivered_at,
+          find:finds (
+            id, title, url, content_type, thumbnail_url,
+            source_name, category, prompts
+          )
+        `)
+        .eq('user_id', user.id)
+        .gte('delivered_at', startOfTodayISO())
+        .order('delivered_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (error) throw error;
+      if (!data?.find) return null;
+
+      const find = data.find as any;
+      return {
+        id: find.id,
+        title: find.title,
+        url: find.url,
+        content_type: find.content_type,
+        thumbnail_url: find.thumbnail_url,
+        source_name: find.source_name,
+        category: find.category,
+        prompts: find.prompts,
+        delivered_at: data.delivered_at,
+        chat_closes_at: '', // no time limit for friend finds
+      } as Find;
+    },
+    enabled: isDemoMode() || !!user,
+  });
+}
+
+// ─── Today's friend finds (multiple) ───────────────────────
+
+export function useTodayFriendFinds() {
+  const { user } = useAuth();
+
+  return useQuery({
+    queryKey: ['today-friend-finds'],
+    queryFn: async (): Promise<Find[]> => {
+      if (isDemoMode()) return [demoTodayFriendFind];
+      if (!user) return [];
+
+      const { data, error } = await supabase
+        .from('friend_find_deliveries')
+        .select(`
+          delivered_at,
+          find:finds (
+            id, title, url, content_type, thumbnail_url,
+            source_name, category, prompts
+          )
+        `)
+        .eq('user_id', user.id)
+        .gte('delivered_at', startOfTodayISO())
+        .order('delivered_at', { ascending: false });
+
+      if (error) throw error;
+      if (!data?.length) return [];
+
+      return data
+        .filter((d: any) => d.find)
+        .map((d: any) => {
+          const find = d.find;
+          return {
+            id: find.id,
+            title: find.title,
+            url: find.url,
+            content_type: find.content_type,
+            thumbnail_url: find.thumbnail_url,
+            source_name: find.source_name,
+            category: find.category,
+            prompts: find.prompts,
+            delivered_at: d.delivered_at,
+            chat_closes_at: '',
+          } as Find;
+        });
+    },
+    enabled: isDemoMode() || !!user,
+  });
+}
+
+// ─── Friend groups for a find ───────────────────────────────
+
+export function useFriendGroups(findId?: string) {
+  const { user } = useAuth();
+
+  return useQuery({
+    queryKey: ['friend-groups', findId],
+    queryFn: async (): Promise<FriendGroup[]> => {
+      if (isDemoMode()) return findId ? [demoTodayFriendGroup] : [demoTodayFriendGroup];
+      if (!user) return [];
+
+      // Find friend groups the user belongs to
+      const { data: memberships, error: memErr } = await supabase
+        .from('friend_group_members')
+        .select('group_id')
+        .eq('user_id', user.id);
+
+      if (memErr) throw memErr;
+      if (!memberships?.length) return [];
+
+      const groupIds = memberships.map((m: { group_id: string }) => m.group_id);
+
+      let query = supabase
+        .from('friend_groups')
+        .select('*')
+        .in('id', groupIds)
+        .order('created_at', { ascending: false });
+
+      if (findId) {
+        query = query.eq('find_id', findId);
+      }
+
+      const { data: groups, error: grpErr } = await query;
+      if (grpErr) throw grpErr;
+      if (!groups?.length) return [];
+
+      // Populate members for each group
+      const result: FriendGroup[] = [];
+      for (const group of groups) {
+        const { data: members } = await supabase
+          .from('friend_group_members')
+          .select('user_id, invite_status, profile:profiles!friend_group_members_user_id_fkey(id, first_name, last_name, avatar_url)')
+          .eq('group_id', group.id);
+
+        result.push({
+          id: group.id,
+          find_id: group.find_id,
+          creator_id: group.creator_id,
+          members: (members ?? []).map((m: any) => ({
+            id: m.profile.id,
+            first_name: m.profile.first_name,
+            last_name: m.profile.last_name ?? '',
+            avatar_url: m.profile.avatar_url,
+            invite_status: m.invite_status,
+          })),
+          created_at: group.created_at,
+        });
+      }
+
+      return result;
+    },
+    enabled: isDemoMode() || (!!user && !!findId),
+  });
+}
+
+// ─── Share counts (how many people user shared each find with) ───
+
+export function useShareCounts() {
+  const { user } = useAuth();
+
+  return useQuery({
+    queryKey: ['share-counts'],
+    queryFn: async (): Promise<Map<string, number>> => {
+      if (!user) return new Map();
+
+      // Get groups created by the current user
+      const { data: groups, error: grpErr } = await supabase
+        .from('friend_groups')
+        .select('id, find_id')
+        .eq('creator_id', user.id);
+
+      if (grpErr) throw grpErr;
+      if (!groups?.length) return new Map();
+
+      const groupIds = groups.map((g: any) => g.id);
+      const findByGroup = new Map<string, string>();
+      for (const g of groups) findByGroup.set(g.id, g.find_id);
+
+      // Count members per group excluding the creator
+      const { data: members, error: memErr } = await supabase
+        .from('friend_group_members')
+        .select('group_id')
+        .in('group_id', groupIds)
+        .neq('user_id', user.id);
+
+      if (memErr) throw memErr;
+
+      const counts = new Map<string, number>();
+      for (const m of members ?? []) {
+        const findId = findByGroup.get(m.group_id);
+        if (findId) counts.set(findId, (counts.get(findId) ?? 0) + 1);
+      }
+      return counts;
+    },
+    enabled: !!user,
+  });
+}
+
+// ─── Shared with you (finds others invited you to) ─────────
+
+export interface SharedFind {
+  find: Find;
+  group: FriendGroup;
+  sharedBy: string; // first name of the creator
+}
+
+export function useSharedWithYou() {
+  const { user } = useAuth();
+
+  return useQuery({
+    queryKey: ['shared-with-you'],
+    queryFn: async (): Promise<SharedFind[]> => {
+      if (isDemoMode()) return [];
+      if (!user) return [];
+
+      // Get groups where user is a member
+      const { data: memberships, error: memErr } = await supabase
+        .from('friend_group_members')
+        .select('group_id')
+        .eq('user_id', user.id);
+
+      if (memErr) throw memErr;
+      if (!memberships?.length) return [];
+
+      const groupIds = memberships.map((m: { group_id: string }) => m.group_id);
+
+      // Get groups NOT created by user (i.e. shared by someone else)
+      const { data: groups, error: grpErr } = await supabase
+        .from('friend_groups')
+        .select(`
+          id, find_id, creator_id, created_at,
+          find:finds (id, title, url, content_type, thumbnail_url, source_name, category, prompts)
+        `)
+        .in('id', groupIds)
+        .neq('creator_id', user.id)
+        .order('created_at', { ascending: false });
+
+      if (grpErr) throw grpErr;
+      if (!groups?.length) return [];
+
+      const result: SharedFind[] = [];
+      for (const group of groups) {
+        const { data: members } = await supabase
+          .from('friend_group_members')
+          .select('user_id, invite_status, profile:profiles!friend_group_members_user_id_fkey(id, first_name, last_name, avatar_url)')
+          .eq('group_id', group.id);
+
+        const find = group.find as any;
+        const creatorMember = (members ?? []).find((m: any) => m.user_id === group.creator_id) as any;
+
+        result.push({
+          find: {
+            id: find.id,
+            title: find.title,
+            url: find.url,
+            content_type: find.content_type,
+            thumbnail_url: find.thumbnail_url,
+            source_name: find.source_name,
+            category: find.category,
+            prompts: find.prompts,
+            delivered_at: group.created_at,
+            chat_closes_at: '',
+          },
+          group: {
+            id: group.id,
+            find_id: group.find_id,
+            creator_id: group.creator_id,
+            members: (members ?? []).map((m: any) => ({
+              id: m.profile.id,
+              first_name: m.profile.first_name,
+              last_name: m.profile.last_name ?? '',
+              avatar_url: m.profile.avatar_url,
+              invite_status: m.invite_status,
+            })),
+            created_at: group.created_at,
+          },
+          sharedBy: creatorMember?.profile
+            ? formatDisplayName(creatorMember.profile.first_name, creatorMember.profile.last_name)
+            : 'Someone',
+        });
+      }
+
+      return result;
+    },
+    enabled: isDemoMode() || !!user,
+  });
+}
+
+// ─── Friend chat messages ───────────────────────────────────
+
+export function useFriendChatMessages(groupId: string) {
+  const { user } = useAuth();
+  const queryKey = ['friend-chat-messages', groupId];
+
+  // Live subscription instead of 10-second polling
+  useRealtimeMessages(groupId, 'friend_chat_messages', queryKey);
+
+  return useQuery({
+    queryKey,
+    queryFn: async (): Promise<FriendChatMessage[]> => {
+      if (isDemoMode()) return demoFriendChatMessages.filter((m) => m.group_id === groupId);
+
+      const { data, error } = await supabase
+        .from('friend_chat_messages')
+        .select('*')
+        .eq('group_id', groupId)
+        .order('created_at', { ascending: true });
+
+      if (error) throw error;
+      const messages: FriendChatMessage[] = data ?? [];
+
+      if (!messages.length) return messages;
+
+      const messageIds = messages.map((m) => m.id);
+      const uid = user?.id;
+
+      // Fetch reactions
+      const { data: reactions } = await supabase
+        .from('friend_chat_message_reactions')
+        .select('message_id, user_id, emoji')
+        .in('message_id', messageIds);
+
+      const reactionMap = new Map<string, ReactionSummary[]>();
+      for (const r of reactions ?? []) {
+        if (!reactionMap.has(r.message_id)) reactionMap.set(r.message_id, []);
+        const summaries = reactionMap.get(r.message_id)!;
+        const existing = summaries.find((s) => s.emoji === r.emoji);
+        if (existing) {
+          existing.count += 1;
+          if (r.user_id === uid) existing.includesUser = true;
+        } else {
+          summaries.push({ emoji: r.emoji, count: 1, includesUser: r.user_id === uid });
+        }
+      }
+
+      // Fetch parent messages for replies
+      const replyIds = messages.filter((m) => m.reply_to_id).map((m) => m.reply_to_id!);
+      const replyMap = new Map<string, { content: string; user_id: string }>();
+      if (replyIds.length) {
+        const { data: parents } = await supabase
+          .from('friend_chat_messages')
+          .select('id, content, user_id')
+          .in('id', replyIds);
+        for (const p of parents ?? []) {
+          replyMap.set(p.id, { content: p.content, user_id: p.user_id });
+        }
+      }
+
+      return messages.map((m) => ({
+        ...m,
+        reactions: reactionMap.get(m.id) ?? [],
+        reply_to: m.reply_to_id ? replyMap.get(m.reply_to_id) ?? null : null,
+      }));
+    },
+    enabled: !!groupId,
+  });
+}
+
+// ─── Toggle reaction on a friend chat message ──────────────
+
+export function useToggleFriendReaction() {
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
+
+  return useCallback(async (messageId: string, emoji: ReactionEmoji, groupId: string) => {
+    if (!user || isDemoMode()) {
+      // Optimistic toggle for demo
+      const queryKey = ['friend-chat-messages', groupId];
+      queryClient.setQueryData<FriendChatMessage[]>(queryKey, (prev) => {
+        if (!prev) return prev;
+        return prev.map((m) => {
+          if (m.id !== messageId) return m;
+          const reactions = [...(m.reactions ?? [])];
+          const idx = reactions.findIndex((r) => r.emoji === emoji);
+          if (idx >= 0 && reactions[idx].includesUser) {
+            if (reactions[idx].count <= 1) reactions.splice(idx, 1);
+            else reactions[idx] = { ...reactions[idx], count: reactions[idx].count - 1, includesUser: false };
+          } else if (idx >= 0) {
+            reactions[idx] = { ...reactions[idx], count: reactions[idx].count + 1, includesUser: true };
+          } else {
+            reactions.push({ emoji, count: 1, includesUser: true });
+          }
+          return { ...m, reactions };
+        });
+      });
+      return;
+    }
+
+    // Check if reaction already exists
+    const { data: existing } = await supabase
+      .from('friend_chat_message_reactions')
+      .select('id')
+      .eq('message_id', messageId)
+      .eq('user_id', user.id)
+      .eq('emoji', emoji)
+      .maybeSingle();
+
+    if (existing) {
+      await supabase.from('friend_chat_message_reactions').delete().eq('id', existing.id);
+    } else {
+      await supabase.from('friend_chat_message_reactions').insert({
+        message_id: messageId,
+        user_id: user.id,
+        emoji,
+      });
+    }
+  }, [user, queryClient]);
+}
+
+// ─── Past friend sessions ───────────────────────────────────
+
+export function usePastFriendSessions() {
+  const { user } = useAuth();
+
+  return useQuery({
+    queryKey: ['past-friend-sessions'],
+    queryFn: async (): Promise<FriendSession[]> => {
+      if (isDemoMode()) return demoPastFriendSessions;
+      if (!user) return [];
+
+      const startOfToday = startOfTodayISO();
+
+      // 1. All deliveries before today
+      const { data: deliveries, error: delErr } = await supabase
+        .from('friend_find_deliveries')
+        .select(`
+          delivered_at,
+          find:finds (id, title, url, content_type, thumbnail_url, source_name, category, prompts)
+        `)
+        .eq('user_id', user.id)
+        .lt('delivered_at', startOfToday)
+        .order('delivered_at', { ascending: false });
+
+      if (delErr) throw delErr;
+
+      // 2. All friend groups user is a member of (created before today)
+      const groupsByFindId = new Map<string, any>();
+
+      const { data: memberships } = await supabase
+        .from('friend_group_members')
+        .select('group_id')
+        .eq('user_id', user.id);
+
+      if (memberships?.length) {
+        const groupIds = memberships.map((m: { group_id: string }) => m.group_id);
+
+        const { data: groups } = await supabase
+          .from('friend_groups')
+          .select(`
+            id, find_id, creator_id, created_at,
+            find:finds (id, title, url, content_type, thumbnail_url, source_name, category, prompts)
+          `)
+          .in('id', groupIds)
+          .lt('created_at', startOfToday)
+          .order('created_at', { ascending: false });
+
+        if (groups?.length) {
+          for (const group of groups) {
+            const { data: members } = await supabase
+              .from('friend_group_members')
+              .select('user_id, invite_status, profile:profiles!friend_group_members_user_id_fkey(id, first_name, last_name, avatar_url)')
+              .eq('group_id', group.id);
+
+            groupsByFindId.set(group.find_id, {
+              group,
+              members: (members ?? []).map((m: any) => ({
+                id: m.profile.id,
+                first_name: m.profile.first_name,
+                last_name: m.profile.last_name ?? '',
+                avatar_url: m.profile.avatar_url,
+                invite_status: m.invite_status,
+              })),
+            });
+          }
+        }
+      }
+
+      // 3. Build sessions from deliveries, enriched with group data
+      const result: FriendSession[] = [];
+      const seenFindIds = new Set<string>();
+
+      for (const d of (deliveries ?? [])) {
+        if (!d.find) continue;
+        const find = d.find as any;
+        seenFindIds.add(find.id);
+
+        const groupData = groupsByFindId.get(find.id);
+        result.push({
+          id: groupData?.group?.id ?? `delivery-${find.id}`,
+          find: {
+            id: find.id,
+            title: find.title,
+            url: find.url,
+            content_type: find.content_type,
+            thumbnail_url: find.thumbnail_url,
+            source_name: find.source_name,
+            category: find.category,
+            prompts: find.prompts,
+            delivered_at: d.delivered_at,
+            chat_closes_at: '',
+          },
+          ...(groupData ? {
+            group: {
+              id: groupData.group.id,
+              find_id: groupData.group.find_id,
+              creator_id: groupData.group.creator_id,
+              members: groupData.members,
+              created_at: groupData.group.created_at,
+            },
+          } : {}),
+          date: d.delivered_at,
+        });
+      }
+
+      // 4. Add groups for finds that weren't in deliveries (shared finds)
+      for (const [findId, groupData] of groupsByFindId) {
+        if (seenFindIds.has(findId)) continue;
+        const find = groupData.group.find as any;
+        if (!find) continue;
+        result.push({
+          id: groupData.group.id,
+          find: {
+            id: find.id,
+            title: find.title,
+            url: find.url,
+            content_type: find.content_type,
+            thumbnail_url: find.thumbnail_url,
+            source_name: find.source_name,
+            category: find.category,
+            prompts: find.prompts,
+            delivered_at: groupData.group.created_at,
+            chat_closes_at: '',
+          },
+          group: {
+            id: groupData.group.id,
+            find_id: groupData.group.find_id,
+            creator_id: groupData.group.creator_id,
+            members: groupData.members,
+            created_at: groupData.group.created_at,
+          },
+          date: groupData.group.created_at,
+        });
+      }
+
+      // Sort by date descending
+      result.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+
+      return result;
+    },
+    enabled: isDemoMode() || !!user,
+  });
+}
+
+// ─── Friends list ───────────────────────────────────────────
+
+export function useFriends() {
+  const { user } = useAuth();
+
+  return useQuery({
+    queryKey: ['friends'],
+    queryFn: async (): Promise<Friendship[]> => {
+      if (isDemoMode()) return demoFriendships;
+      if (!user) return [];
+
+      const { data, error } = await supabase
+        .from('friendships')
+        .select('*, friend:profiles!friendships_friend_id_fkey(id, first_name, last_name, avatar_url, bio)')
+        .eq('user_id', user.id)
+        .eq('status', 'accepted')
+        .order('created_at', { ascending: false });
+
+      if (error) throw error;
+      return (data ?? []).map((row: any) => ({
+        ...row,
+        friend: row.friend,
+      }));
+    },
+    enabled: isDemoMode() || !!user,
+  });
+}
+
+// ─── Share find with existing friends (mutation) ────────────
+
+export function useShareFindWithFriends() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ friendIds, findId }: { friendIds: string[]; findId: string }) => {
+      const { data, error } = await supabase.rpc('share_find_with_friends', {
+        p_friend_ids: friendIds,
+        p_find_id: findId,
+      });
+      if (error) throw error;
+
+      return data as string; // group_id
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['today-friend-finds'] });
+      queryClient.invalidateQueries({ queryKey: ['shared-with-you'] });
+      queryClient.invalidateQueries({ queryKey: ['friend-groups'] });
+      queryClient.invalidateQueries({ queryKey: ['share-counts'] });
+    },
+  });
+}
+
+// ─── Add friend by phone number (mutation) ──────────────────
+
+export interface AddFriendResult {
+  found: boolean;
+  already_friends?: boolean;
+  already_pending?: boolean;
+  request_sent?: boolean;
+  friend_id?: string;
+  first_name?: string;
+  error?: string;
+}
+
+export function useAddFriendByPhone() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (phone: string): Promise<AddFriendResult> => {
+      const digits = phone.replace(/[^\d]/g, '');
+      const normalizedPhone = `+1${digits.slice(-10)}`;
+
+      const { data, error } = await supabase.rpc('add_friend_by_phone', {
+        p_phone: normalizedPhone,
+      });
+      if (error) throw error;
+
+      return data as AddFriendResult;
+    },
+    onSuccess: (result) => {
+      if (result.found && !result.error) {
+        queryClient.invalidateQueries({ queryKey: ['friends'] });
+        queryClient.invalidateQueries({ queryKey: ['pending-friend-requests'] });
+      }
+    },
+  });
+}
+
+// ─── Pending friend requests (incoming) ─────────────────────
+
+export function usePendingFriendRequests() {
+  const { user } = useAuth();
+
+  return useQuery({
+    queryKey: ['pending-friend-requests'],
+    queryFn: async (): Promise<Friendship[]> => {
+      if (isDemoMode()) return [];
+      if (!user) return [];
+
+      const { data, error } = await supabase
+        .from('friendships')
+        .select('*, friend:profiles!friendships_user_id_fkey(id, first_name, last_name, avatar_url)')
+        .eq('friend_id', user.id)
+        .eq('status', 'pending')
+        .order('created_at', { ascending: false });
+
+      if (error) throw error;
+      return (data ?? []).map((row: any) => ({
+        ...row,
+        friend: row.friend, // this is the requester's profile
+      }));
+    },
+    enabled: isDemoMode() || !!user,
+  });
+}
+
+// ─── Respond to friend request (accept/reject) ─────────────
+
+export function useRespondToFriendRequest() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ friendshipId, accept }: { friendshipId: string; accept: boolean }) => {
+      const { data, error } = await supabase.rpc('respond_to_friend_request', {
+        p_friendship_id: friendshipId,
+        p_accept: accept,
+      });
+      if (error) throw error;
+
+      return data as any;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['friends'] });
+      queryClient.invalidateQueries({ queryKey: ['pending-friend-requests'] });
+      queryClient.invalidateQueries({ queryKey: ['today-friend-finds'] });
+      queryClient.invalidateQueries({ queryKey: ['shared-with-you'] });
+      queryClient.invalidateQueries({ queryKey: ['friend-groups'] });
+    },
+  });
+}
+
+// ─── Realtime friendship subscription ───────────────────────
+
+export function useFriendshipRealtime(callbacks?: {
+  onNewFriend?: (friendName: string) => void;
+  onFriendRequest?: (friendName: string) => void;
+}) {
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
+  const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
+
+  useEffect(() => {
+    if (isDemoMode() || !user) return;
+
+    const channel = supabase
+      .channel('friendships-realtime')
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'friendships',
+          filter: `friend_id=eq.${user.id}`,
+        },
+        async (payload) => {
+          const status = (payload.new as any)?.status as string | undefined;
+          const senderId = (payload.new as any)?.user_id as string | undefined;
+
+          if (status === 'pending') {
+            // Incoming friend request
+            queryClient.invalidateQueries({ queryKey: ['pending-friend-requests'] });
+
+            if (callbacks?.onFriendRequest && senderId) {
+              const { data: profile } = await supabase
+                .from('profiles')
+                .select('first_name')
+                .eq('id', senderId)
+                .single();
+              if (profile?.first_name) {
+                callbacks.onFriendRequest(profile.first_name);
+              }
+            }
+          } else {
+            // Accepted friendship (reverse row created on accept)
+            queryClient.invalidateQueries({ queryKey: ['friends'] });
+            queryClient.invalidateQueries({ queryKey: ['today-friend-finds'] });
+            queryClient.invalidateQueries({ queryKey: ['shared-with-you'] });
+
+            if (callbacks?.onNewFriend && senderId) {
+              const { data: profile } = await supabase
+                .from('profiles')
+                .select('first_name')
+                .eq('id', senderId)
+                .single();
+              if (profile?.first_name) {
+                callbacks.onNewFriend(profile.first_name);
+              }
+            }
+          }
+        }
+      )
+      .subscribe();
+
+    channelRef.current = channel;
+
+    return () => {
+      channel.unsubscribe();
+      channelRef.current = null;
+    };
+  }, [user?.id]);
+}

@@ -1,79 +1,84 @@
-// sift color palette — dark-first design with accent colors for content types
+// Find color palette — clean, warm, Notion/Claude-inspired
 
 const palette = {
-  // Backgrounds
-  bgPrimary: '#0A0A0F',
-  bgSecondary: '#14141F',
-  bgTertiary: '#1E1E2E',
-  bgCard: '#1A1A2A',
+  // Backgrounds — warm off-whites (light) / warm darks (dark)
+  bgPrimary: '#FFFFFF',
+  bgSecondary: '#F7F5F2',
+  bgTertiary: '#EFEDE8',
+  bgCard: '#FFFFFF',
 
-  // Text
-  textPrimary: '#F5F5F7',
-  textSecondary: '#A0A0B0',
-  textTertiary: '#6B6B7B',
+  // Text — warm grays instead of cold
+  textPrimary: '#1A1A1A',
+  textSecondary: '#6B6B6B',
+  textTertiary: '#9B9B9B',
 
-  // Accent
-  accent: '#6C5CE7',
-  accentLight: '#A29BFE',
-  accentDim: '#3D3580',
+  // Accent — warm terracotta/clay
+  accent: '#D4714E',
+  accentLight: '#E8945F',
+  accentDim: '#C25D3A',
+  accentSubtle: '#FDF0EB',
 
   // Content type colors
-  article: '#FF6B6B',
-  video: '#FF8E53',
-  podcast: '#54A0FF',
-  paper: '#5F27CD',
-  tool: '#01D277',
+  article: '#D4714E',
+  video: '#E25D5D',
+  podcast: '#5B7FD4',
 
-  // Status
-  pinned: '#FFD93D',
-  dismissed: '#6B6B7B',
-  new: '#6C5CE7',
-  boosted: '#FF6B6B',
+  // Reputation / Voting
+  upvote: '#3B9B6D',
+  downvote: '#D45B5B',
 
   // Semantic
-  success: '#01D277',
-  warning: '#FFD93D',
-  error: '#FF6B6B',
-  info: '#54A0FF',
+  success: '#3B9B6D',
+  warning: '#D4A14E',
+  error: '#D45B5B',
+  info: '#5B7FD4',
 
-  // Borders
-  border: '#2A2A3A',
-  borderLight: '#3A3A4A',
+  // Borders — subtle warm grays
+  border: '#E8E5E0',
+  borderLight: '#F0EDE8',
 
   white: '#FFFFFF',
   black: '#000000',
   transparent: 'transparent',
+
+  // Chat
+  chatBubbleOwn: '#F0EDE8',
+  chatBubbleOther: '#FFFFFF',
+  promptBg: '#FDF8F5',
 };
 
 const light = {
   ...palette,
-  // Override palette values for light mode
-  text: '#1A1A2A',
-  textPrimary: '#1A1A2A',
-  textSecondary: '#6B6B7B',
-  textTertiary: '#A0A0B0',
-  background: '#F5F5F7',
-  backgroundSecondary: '#FFFFFF',
+  text: '#1A1A1A',
+  background: '#FFFFFF',
+  backgroundSecondary: '#F7F5F2',
   card: '#FFFFFF',
-  border: '#E0E0E8',
-  borderLight: '#D0D0D8',
   tint: palette.accent,
-  tabIconDefault: '#A0A0B0',
+  tabIconDefault: '#9B9B9B',
   tabIconSelected: palette.accent,
-  bgPrimary: '#F5F5F7',
-  bgSecondary: '#FFFFFF',
-  bgTertiary: '#EEEEF0',
-  bgCard: '#FFFFFF',
 };
 
 const dark = {
   ...palette,
-  text: palette.textPrimary,
-  background: palette.bgPrimary,
-  backgroundSecondary: palette.bgSecondary,
-  card: palette.bgCard,
+  bgPrimary: '#1A1A1A',
+  bgSecondary: '#222222',
+  bgTertiary: '#2A2A2A',
+  bgCard: '#252525',
+  textPrimary: '#F0EDE8',
+  textSecondary: '#A0A0A0',
+  textTertiary: '#6B6B6B',
+  border: '#333333',
+  borderLight: '#3A3A3A',
+  accentSubtle: '#3A2A22',
+  promptBg: '#2A2420',
+  chatBubbleOwn: '#2A2A2A',
+  chatBubbleOther: '#252525',
+  text: '#F0EDE8',
+  background: '#1A1A1A',
+  backgroundSecondary: '#222222',
+  card: '#252525',
   tint: palette.accentLight,
-  tabIconDefault: palette.textTertiary,
+  tabIconDefault: '#6B6B6B',
   tabIconSelected: palette.accentLight,
 };
 

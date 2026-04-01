@@ -1,9 +1,9 @@
 import { DEMO_USER_ID, demoProfile, isDemoMode } from '@/lib/demo-data';
-import { signInWithGoogle as googleSignIn } from '@/lib/google-auth';
 import { supabase } from '@/lib/supabase';
 import type { Profile } from '@/lib/types';
 import { Session, User } from '@supabase/supabase-js';
-import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 
 interface AuthState {
   session: Session | null;
@@ -13,42 +13,46 @@ interface AuthState {
   isAuthenticated: boolean;
   needsOnboarding: boolean;
   isDemo: boolean;
-  signInWithGoogle: () => Promise<void>;
-  signInWithApple: () => Promise<void>;
-  signInWithGithub: () => Promise<void>;
+  signInWithPhone: (phone: string) => Promise<void>;
+  verifyOtp: (phone: string, token: string) => Promise<void>;
   signOut: () => Promise<void>;
-  updateProfile: (data: Partial<Pick<Profile, 'username' | 'avatar_url'>>) => Promise<void>;
+  updateProfile: (data: Partial<Profile>) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthState | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const demo = isDemoMode();
+  const queryClient = useQueryClient();
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(demo ? demoProfile : null);
   const [isLoading, setIsLoading] = useState(!demo);
+  const onboardingCompleteRef = useRef(false);
 
   useEffect(() => {
-    if (demo) return; // Skip Supabase auth in demo mode
+    if (demo) return;
 
-    // Get initial session
+    console.log('[AUTH] Init: fetching session...');
     supabase.auth.getSession().then(({ data: { session } }) => {
+      console.log('[AUTH] getSession result:', !!session, session?.user?.id);
       setSession(session);
       if (session?.user) {
         fetchProfile(session.user.id);
       } else {
+        console.log('[AUTH] No session, setting isLoading=false');
         setIsLoading(false);
       }
     });
 
-    // Listen for auth changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (_event, session) => {
+        console.log('[AUTH] onAuthStateChange event:', _event, 'hasUser:', !!session?.user);
         setSession(session);
         if (session?.user) {
           await fetchProfile(session.user.id);
         } else {
           setProfile(null);
+          onboardingCompleteRef.current = false;
           setIsLoading(false);
         }
       }
@@ -58,6 +62,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [demo]);
 
   const fetchProfile = async (userId: string) => {
+    console.log('[AUTH] fetchProfile called for:', userId, 'onboardingCompleteRef:', onboardingCompleteRef.current);
     try {
       const { data, error } = await supabase
         .from('profiles')
@@ -65,71 +70,141 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         .eq('id', userId)
         .single();
 
+      console.log('[AUTH] fetchProfile result:', { data, error: error?.message, code: error?.code });
+
       if (error && error.code !== 'PGRST116') {
-        console.error('Error fetching profile:', error);
+        console.error('[AUTH] Error fetching profile:', error);
       }
-      setProfile(data);
+      if (data) {
+        console.log('[AUTH] DB profile onboarding_completed:', data.onboarding_completed);
+        if (onboardingCompleteRef.current) {
+          console.log('[AUTH] Preserving local onboarding_completed=true');
+          setProfile((prev) => prev ? { ...prev, ...data, onboarding_completed: true } : { ...data, onboarding_completed: true });
+        } else {
+          setProfile(data);
+        }
+        // For existing users who have completed onboarding, claim any pending invites
+        // (covers the case where someone invites an existing user by phone number)
+        if (data.onboarding_completed) {
+          supabase.rpc('claim_pending_invites').then(({ data: claimed, error: claimErr }) => {
+            if (claimErr) {
+              console.warn('[AUTH] Invite claim failed:', claimErr.message);
+            } else if (claimed && typeof claimed === 'object' && claimed.claimed > 0) {
+              console.log(`[AUTH] Claimed ${claimed.claimed} pending invite(s)`);
+
+              // Notify inviters that their friend joined
+              if (claimed.inviter_ids?.length > 0 && data.first_name) {
+                supabase.functions.invoke('notify-friend', {
+                  body: {
+                    user_ids: claimed.inviter_ids,
+                    from_name: data.first_name,
+                    type: 'new_friend',
+                  },
+                }).catch((err: any) => console.warn('[AUTH] Notify failed:', err));
+              }
+            }
+          });
+        }
+      } else {
+        console.log('[AUTH] No profile row in DB — creating stub for onboarding');
+        // Profile doesn't exist in DB yet (e.g. migration wiped it). Create a stub so
+        // needsOnboarding triggers and the user goes through onboarding which will upsert.
+        if (!onboardingCompleteRef.current) {
+          setProfile((prev) => prev ?? {
+            id: userId,
+            first_name: '',
+            last_name: '',
+            phone_number: null,
+            avatar_url: null,
+            bio: null,
+            interests: [],
+            reputation_score: 0,
+            is_access_gated: false,
+            onboarding_completed: false,
+            strangers_intro_seen: false,
+            created_at: new Date().toISOString(),
+          } as Profile);
+        }
+      }
     } finally {
       setIsLoading(false);
     }
   };
 
-  const signInWithOAuth = useCallback(async (provider: 'google' | 'apple' | 'github') => {
-    if (demo) return; // No-op in demo
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider,
-      options: {
-        redirectTo: 'sift://auth/callback',
-        skipBrowserRedirect: true,
-      },
-    });
+  const signInWithPhone = useCallback(async (phone: string) => {
+    if (demo) return;
+    const { error } = await supabase.auth.signInWithOtp({ phone });
     if (error) throw error;
   }, [demo]);
 
-  const signInWithGoogle = useCallback(async () => {
+  const verifyOtp = useCallback(async (phone: string, token: string) => {
     if (demo) return;
-    await googleSignIn();
+    const { error } = await supabase.auth.verifyOtp({ phone, token, type: 'sms' });
+    if (error) throw error;
   }, [demo]);
-  const signInWithApple = useCallback(() => signInWithOAuth('apple'), [signInWithOAuth]);
-  const signInWithGithub = useCallback(() => signInWithOAuth('github'), [signInWithOAuth]);
 
   const signOut = useCallback(async () => {
     if (demo) return;
+    queryClient.clear();
     const { error } = await supabase.auth.signOut();
     if (error) throw error;
-  }, [demo]);
+  }, [demo, queryClient]);
 
   const updateProfile = useCallback(
-    async (data: Partial<Pick<Profile, 'username' | 'avatar_url'>>) => {
+    async (data: Partial<Profile>) => {
+      console.log('[AUTH] updateProfile called with:', JSON.stringify(data));
       if (demo) {
         setProfile((prev) => (prev ? { ...prev, ...data } : prev));
         return;
       }
-      if (!session?.user) return;
-      const { error } = await supabase
-        .from('profiles')
-        .update(data)
-        .eq('id', session.user.id);
-      if (error) throw error;
-      setProfile((prev) => (prev ? { ...prev, ...data } : prev));
+      // Mark onboarding complete via ref so fetchProfile won't overwrite it
+      if (data.onboarding_completed) {
+        console.log('[AUTH] Setting onboardingCompleteRef = true');
+        onboardingCompleteRef.current = true;
+      }
+      setProfile((prev) => {
+        // If prev is null (no profile exists yet), create one from data
+        const base = prev ?? { id: session?.user?.id ?? '', created_at: new Date().toISOString() } as Profile;
+        const next = { ...base, ...data };
+        console.log('[AUTH] Profile after local update - onboarding_completed:', next?.onboarding_completed);
+        return next;
+      });
+
+      if (!session?.user) {
+        console.log('[AUTH] No session user, skipping DB update');
+        return;
+      }
+      // Use update for partial changes; fall back to upsert for onboarding
+      // (which sends the full profile including first_name).
+      const isFullProfile = 'first_name' in data && 'onboarding_completed' in data;
+      const query = isFullProfile
+        ? supabase.from('profiles').upsert({ id: session.user.id, ...data }, { onConflict: 'id' })
+        : supabase.from('profiles').update(data).eq('id', session.user.id);
+      const { error } = await query;
+      console.log('[AUTH] DB update result:', error ? error.message : 'success');
+      if (error) {
+        console.warn('[AUTH] Profile DB upsert failed:', error.message);
+      }
     },
     [session, demo]
   );
 
-  // In demo mode, fake a minimal User object for compatibility
   const demoUser = demo ? { id: DEMO_USER_ID } as User : null;
+
+  const isAuthenticated = demo ? true : !!session?.user;
+  const needsOnboarding = demo ? false : (!!session?.user && !profile?.onboarding_completed);
+  console.log('[AUTH] Render state:', { isLoading, isAuthenticated, needsOnboarding, hasProfile: !!profile, profileOnboarding: profile?.onboarding_completed, onboardingRef: onboardingCompleteRef.current });
 
   const value: AuthState = {
     session,
     user: demo ? demoUser : (session?.user ?? null),
     profile,
     isLoading,
-    isAuthenticated: demo ? true : !!session?.user,
-    needsOnboarding: demo ? false : (!!session?.user && !profile?.onboarding_completed),
+    isAuthenticated,
+    needsOnboarding,
     isDemo: demo,
-    signInWithGoogle,
-    signInWithApple,
-    signInWithGithub,
+    signInWithPhone,
+    verifyOtp,
     signOut,
     updateProfile,
   };

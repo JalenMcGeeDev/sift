@@ -1,676 +1,1602 @@
+import { AppAlert, useAppAlert } from '@/components/AppAlert';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors, { palette } from '@/constants/Colors';
+import { useAuth } from '@/lib/auth';
 import {
-    demoCrossUserEdgeFinds,
-    demoCrossUserEdges,
-    demoEdgeFinds,
-    demoFriendEdgeFinds,
-    demoFriendEdges,
-    demoFriendTopics,
-    demoTopicEdges,
-    isDemoMode
+    demoPastFriendSessions,
+    demoTodayFriendFind,
+    demoTodayFriendGroup,
+    isDemoMode,
 } from '@/lib/demo-data';
-import { useNewFinds } from '@/lib/queries/finds';
-import { useTopics } from '@/lib/queries/topics';
-import type { ForceNode } from '@/lib/useForceLayout';
-import { useForceLayout } from '@/lib/useForceLayout';
-import { useFriendGraphStore } from '@/lib/useFriendGraphStore';
-import { router } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { formatDisplayName } from '@/lib/format-name';
+import { useGroupMessageCounts, useMarkFindAsRead, useRateFind, useReadFinds, useRequestBonusFind, useUserRatings } from '@/lib/queries/finds';
+import { useFriendGroups, useFriends, usePastFriendSessions, usePendingFriendRequests, useRespondToFriendRequest, useShareCounts, useShareFindWithFriends, useSharedWithYou, useTodayFriendFinds } from '@/lib/queries/friends';
+import { supabase } from '@/lib/supabase';
+import type { Find, FriendGroup, FriendSession, Friendship } from '@/lib/types';
+import { CATEGORY_META, CONTENT_TYPES } from '@/lib/types';
+import { Ionicons } from '@expo/vector-icons';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { router, useFocusEffect, useNavigation } from 'expo-router';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-    LayoutChangeEvent,
+    Animated,
+    Easing,
+    Linking,
+    Modal,
+    Platform,
     Pressable,
+    ScrollView,
     StyleSheet,
     Text,
+    TextInput,
     View,
 } from 'react-native';
-import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, {
-    runOnJS,
-    useAnimatedStyle,
-    useSharedValue,
-    type SharedValue,
-} from 'react-native-reanimated';
 
-// ---- Topic Node Component ----
-interface TopicNodeProps {
-  id: string;
-  name: string;
-  findCount: number;
-  radius: number;
-  x: number;
-  y: number;
-  isForked?: boolean;
-  canvasOffsetX: SharedValue<number>;
-  canvasOffsetY: SharedValue<number>;
-  canvasScale: SharedValue<number>;
-  onDragStart: (id: string, x: number, y: number) => void;
-  onDragMove: (id: string, dx: number, dy: number) => void;
-  onDragEnd: (id: string) => void;
-  onTap: (id: string) => void;
-  colors: (typeof Colors)['dark'];
-}
+const TUTORIAL_COMPLETE_KEY = '@find/friends_tutorial_complete';
+const TUTORIAL_STEP_KEY = '@find/friends_tutorial_step';
+const UNSEEN_SHARED_KEY = '@find/last_seen_shared_at';
+const BONUS_OFFERED_PREFIX = '@find/bonus_offered_';
 
-function TopicNode({
-  id, name, findCount, radius, x, y, isForked,
-  canvasOffsetX, canvasOffsetY, canvasScale,
-  onDragStart, onDragMove, onDragEnd, onTap, colors,
-}: TopicNodeProps) {
-  const lastDx = useRef(0);
-  const lastDy = useRef(0);
+type TutorialStep = 'read' | 'discuss' | 'invite';
+const TUTORIAL_STEPS: TutorialStep[] = ['read', 'discuss', 'invite'];
 
-  const panGesture = Gesture.Pan()
-    .minDistance(5)
-    .onStart(() => {
-      lastDx.current = 0;
-      lastDy.current = 0;
-      runOnJS(onDragStart)(id, x, y);
-    })
-    .onUpdate((e) => {
-      const scale = canvasScale.value;
-      const dx = e.translationX / scale - lastDx.current;
-      const dy = e.translationY / scale - lastDy.current;
-      lastDx.current = e.translationX / scale;
-      lastDy.current = e.translationY / scale;
-      runOnJS(onDragMove)(id, dx, dy);
-    })
-    .onEnd(() => {
-      runOnJS(onDragEnd)(id);
-    });
+export default function FriendsScreen() {
+  const colorScheme = useColorScheme();
+  const colors = Colors[colorScheme];
+  const { profile } = useAuth();
+  const demo = isDemoMode();
 
-  const tapGesture = Gesture.Tap()
-    .maxDuration(250)
-    .onEnd(() => {
-      runOnJS(onTap)(id);
-    });
+  // Tutorial state
+  const [tutorialComplete, setTutorialComplete] = useState<boolean | null>(null);
+  const [tutorialStep, setTutorialStep] = useState<TutorialStep>('read');
 
-  const composed = Gesture.Exclusive(panGesture, tapGesture);
+  // Feed mode toggle
+  const [feedMode, setFeedMode] = useState<'yours' | 'shared'>('yours');
 
-  const nodeStyle = useAnimatedStyle(() => ({
-    position: 'absolute' as const,
-    left: x * canvasScale.value + canvasOffsetX.value - radius,
-    top: y * canvasScale.value + canvasOffsetY.value - radius,
-    width: radius * 2,
-    height: radius * 2,
-  }));
+  // Filter & sort state
+  const [filter, setFilter] = useState<'all' | 'read' | 'unread'>('all');
+  const [sort, setSort] = useState<'date' | 'rating'>('date');
+  const [showInviteModal, setShowInviteModal] = useState(false);
+  const [invitePhone, setInvitePhone] = useState('');
+  const inviteFindRef = useRef<Find | null>(null);
+  const [inviteTab, setInviteTab] = useState<'friends' | 'phone'>('friends');
+  const [selectedFriendIds, setSelectedFriendIds] = useState<Set<string>>(new Set());
+  const [hasUnseenShared, setHasUnseenShared] = useState(false);
+  const alert = useAppAlert();
 
-  return (
-    <GestureDetector gesture={composed}>
-      <Animated.View style={nodeStyle}>
-        {/* Outer glow ring */}
-        <View style={[styles.nodeGlow, {
-          width: radius * 2,
-          height: radius * 2,
-          borderRadius: radius,
-          borderColor: isForked ? palette.podcast : palette.accentLight,
-        }]} />
+  // Blinking dot animation
+  const pulseAnim = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    if (!hasUnseenShared) return;
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulseAnim, { toValue: 0.3, duration: 800, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+        Animated.timing(pulseAnim, { toValue: 1, duration: 800, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [hasUnseenShared]);
 
-        {/* Main circle */}
-        <View style={[styles.nodeCircle, {
-          width: (radius - 3) * 2,
-          height: (radius - 3) * 2,
-          borderRadius: radius - 3,
-          backgroundColor: isForked ? palette.podcast : palette.accent,
-          left: 3,
-          top: 3,
-        }]}>
-          {/* Find count */}
-          {findCount > 0 && (
-            <Text style={styles.nodeCount}>{findCount}</Text>
-          )}
-        </View>
+  // Clear unseen dot when user taps "Shared" tab
+  useEffect(() => {
+    if (feedMode === 'shared' && hasUnseenShared) {
+      setHasUnseenShared(false);
+      // Store the latest shared find's timestamp as "last seen"
+      const latest = sharedFinds?.[0]?.group?.created_at;
+      if (latest) {
+        AsyncStorage.setItem(UNSEEN_SHARED_KEY, latest);
+      }
+    }
+  }, [feedMode, hasUnseenShared, sharedFinds]);
 
-        {/* Label */}
-        <View style={styles.nodeLabelContainer}>
-          <Text
-            style={[styles.nodeLabel, { color: colors.textSecondary }]}
-            numberOfLines={2}
+  const navigation = useNavigation();
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerRight: () => (
+        <View style={[styles.toggle, { backgroundColor: colors.bgSecondary, borderColor: colors.border, marginRight: 8 }]}>
+          <Pressable
+            style={[styles.toggleBtn, feedMode === 'yours' && { backgroundColor: colors.textSecondary }]}
+            onPress={() => setFeedMode('yours')}
           >
-            {name}
-          </Text>
-          {isForked && (
-            <Text style={styles.forkedBadge}>@sarah</Text>
-          )}
+            <Text style={[styles.toggleText, { color: feedMode === 'yours' ? '#fff' : colors.textSecondary }]}>Yours</Text>
+          </Pressable>
+          <Pressable
+            style={[styles.toggleBtn, feedMode === 'shared' && { backgroundColor: colors.textSecondary }]}
+            onPress={() => setFeedMode('shared')}
+          >
+            <Text style={[styles.toggleText, { color: feedMode === 'shared' ? '#fff' : colors.textSecondary }]}>Shared</Text>
+            {hasUnseenShared && (
+              <Animated.View style={[styles.notifDot, { opacity: pulseAnim }]} />
+            )}
+          </Pressable>
         </View>
-      </Animated.View>
-    </GestureDetector>
-  );
-}
-
-// ---- Edge Connection Component (line + tappable midpoint dot) ----
-interface EdgeConnectionProps {
-  sourceId: string;
-  targetId: string;
-  x1: number;
-  y1: number;
-  x2: number;
-  y2: number;
-  sharedCount: number;
-  canvasOffsetX: SharedValue<number>;
-  canvasOffsetY: SharedValue<number>;
-  canvasScale: SharedValue<number>;
-  onDotTap: (sourceId: string, targetId: string) => void;
-}
-
-function EdgeConnection({
-  sourceId, targetId, x1, y1, x2, y2, sharedCount,
-  canvasOffsetX, canvasOffsetY, canvasScale, onDotTap,
-}: EdgeConnectionProps) {
-  const lineStyle = useAnimatedStyle(() => {
-    const s = canvasScale.value;
-    const ox = canvasOffsetX.value;
-    const oy = canvasOffsetY.value;
-
-    const sx = x1 * s + ox;
-    const sy = y1 * s + oy;
-    const ex = x2 * s + ox;
-    const ey = y2 * s + oy;
-
-    const dx = ex - sx;
-    const dy = ey - sy;
-    const length = Math.sqrt(dx * dx + dy * dy);
-    const angle = Math.atan2(dy, dx) * (180 / Math.PI);
-
-    return {
-      position: 'absolute' as const,
-      left: sx,
-      top: sy,
-      width: length,
-      height: 1.5,
-      backgroundColor: 'rgba(108, 92, 231, 0.25)',
-      borderRadius: 1,
-      transformOrigin: 'left center',
-      transform: [{ rotate: `${angle}deg` }],
-    };
-  });
-
-  const DOT_SIZE = 24;
-
-  const dotStyle = useAnimatedStyle(() => {
-    const s = canvasScale.value;
-    const ox = canvasOffsetX.value;
-    const oy = canvasOffsetY.value;
-
-    const mx = ((x1 + x2) / 2) * s + ox;
-    const my = ((y1 + y2) / 2) * s + oy;
-
-    return {
-      position: 'absolute' as const,
-      left: mx - DOT_SIZE / 2,
-      top: my - DOT_SIZE / 2,
-      width: DOT_SIZE,
-      height: DOT_SIZE,
-    };
-  });
-
-  const tapGesture = Gesture.Tap()
-    .maxDuration(300)
-    .onEnd(() => {
-      runOnJS(onDotTap)(sourceId, targetId);
+      ),
     });
+  }, [navigation, feedMode, colors, hasUnseenShared]);
+
+  // Load tutorial state on mount and every focus
+  useFocusEffect(
+    useCallback(() => {
+      (async () => {
+        const [done, step] = await Promise.all([
+          AsyncStorage.getItem(TUTORIAL_COMPLETE_KEY),
+          AsyncStorage.getItem(TUTORIAL_STEP_KEY),
+        ]);
+        setTutorialComplete(done === 'true');
+        if (done !== 'true' && step && TUTORIAL_STEPS.includes(step as TutorialStep)) {
+          setTutorialStep(step as TutorialStep);
+        }
+      })();
+    }, [])
+  );
+
+  // Detect unseen shared finds by comparing latest share timestamp against last seen
+  useEffect(() => {
+    if (!sharedFinds?.length || feedMode === 'shared') return;
+    const latestSharedAt = sharedFinds[0]?.group?.created_at;
+    if (!latestSharedAt) return;
+    AsyncStorage.getItem(UNSEEN_SHARED_KEY).then((lastSeen) => {
+      if (!lastSeen || new Date(latestSharedAt) > new Date(lastSeen)) {
+        setHasUnseenShared(true);
+      }
+    });
+  }, [sharedFinds, feedMode]);
+
+  const advanceTutorial = useCallback(async (nextStep: TutorialStep | 'done') => {
+    if (nextStep === 'done') {
+      await AsyncStorage.setItem(TUTORIAL_COMPLETE_KEY, 'true');
+      await AsyncStorage.removeItem(TUTORIAL_STEP_KEY);
+      setTutorialComplete(true);
+    } else {
+      await AsyncStorage.setItem(TUTORIAL_STEP_KEY, nextStep);
+      setTutorialStep(nextStep);
+    }
+  }, []);
+
+  const openInviteModal = useCallback((find: Find | null) => {
+    inviteFindRef.current = find;
+    setInvitePhone('');
+    setSelectedFriendIds(new Set());
+    setInviteTab(friendsList && friendsList.length > 0 ? 'friends' : 'phone');
+    setShowInviteModal(true);
+  }, []);
+
+  const { data: finds, isLoading: findLoading, isError: findError } = useTodayFriendFinds();
+  const firstFind = finds?.[0] ?? null;
+  const { data: friendGroups } = useFriendGroups(firstFind?.id);
+  const { data: pastSessions } = usePastFriendSessions();
+  const { data: sharedFinds, isLoading: sharedLoading } = useSharedWithYou();
+  const { data: friendsList } = useFriends();
+  const { data: pendingRequests } = usePendingFriendRequests();
+  const respondMutation = useRespondToFriendRequest();
+  const shareFindMutation = useShareFindWithFriends();
+  const { data: readFinds } = useReadFinds();
+  const { data: ratingsMap } = useUserRatings();
+  const { data: msgCountsMap } = useGroupMessageCounts();
+  const { data: shareCountsMap } = useShareCounts();
+  const markAsRead = useMarkFindAsRead();
+  const rateFind = useRateFind();
+  const requestBonusFind = useRequestBonusFind();
+
+  // Star rating modal state
+  const [ratingModalFindId, setRatingModalFindId] = useState<string | null>(null);
+  const [ratingModalValue, setRatingModalValue] = useState(0);
+
+  // Use demo find only in full demo mode
+  const todayFinds = demo ? [demoTodayFriendFind] : finds ?? [];
+  const todayGroup = demo ? demoTodayFriendGroup : friendGroups?.[0] ?? null;
+  const sessions = demo ? demoPastFriendSessions : pastSessions ?? [];
+  const loading = !demo && findLoading;
+
+  const readSet = readFinds ?? new Set<string>();
+  const ratings = ratingsMap ?? new Map<string, number>();
+  const messageCounts = msgCountsMap ?? new Map<string, number>();
+  const shareCounts = shareCountsMap ?? new Map<string, number>();
+
+  const openRatingModal = useCallback((findId: string) => {
+    setRatingModalValue(ratings.get(findId) ?? 0);
+    setRatingModalFindId(findId);
+  }, [ratings]);
+
+  const submitRating = useCallback(async (stars: number) => {
+    if (!ratingModalFindId) return;
+    setRatingModalValue(stars);
+    await rateFind(ratingModalFindId, stars);
+    setRatingModalFindId(null);
+
+    // Offer a bonus find when rating is 1 or 2 stars (once per day)
+    if (stars <= 2) {
+      const todayKey = BONUS_OFFERED_PREFIX + new Date().toISOString().slice(0, 10);
+      const alreadyOffered = await AsyncStorage.getItem(todayKey);
+      if (!alreadyOffered) {
+        await AsyncStorage.setItem(todayKey, 'true');
+        alert.show({
+          title: 'Sorry this find wasn\u2019t for you',
+          message: 'Would you like a bonus find for today?',
+          buttons: [
+            {
+              text: 'No thanks',
+              style: 'cancel',
+            },
+            {
+              text: 'Yes, please',
+              style: 'default',
+              onPress: async () => {
+                const ok = await requestBonusFind();
+                if (ok) {
+                  alert.show({ title: 'Bonus find delivered!', message: 'Check your feed for a new find.' });
+                } else {
+                  alert.show({ title: 'No bonus available', message: 'We couldn\u2019t find an extra one right now. Try again tomorrow!' });
+                }
+              },
+            },
+          ],
+        });
+      }
+    }
+  }, [ratingModalFindId, rateFind, requestBonusFind, alert]);
+
+  // Filtering & sorting helpers
+  const filterFind = useCallback((findId: string) => {
+    if (filter === 'all') return true;
+    const isRead = readSet.has(findId);
+    return filter === 'read' ? isRead : !isRead;
+  }, [filter, readSet]);
+
+  const sortByDate = (a: string, b: string) =>
+    new Date(b).getTime() - new Date(a).getTime();
+
+  const sortByRating = (aId: string, bId: string) =>
+    (ratings.get(bId) ?? 0) - (ratings.get(aId) ?? 0);
+
+  const filteredTodayFinds = useMemo(() => {
+    const filtered = todayFinds.filter((f) => filterFind(f.id));
+    if (sort === 'rating') {
+      return [...filtered].sort((a, b) => sortByRating(a.id, b.id));
+    }
+    return filtered; // already date-sorted from query
+  }, [todayFinds, filterFind, sort, ratings]);
+
+  const filteredSessions = useMemo(() => {
+    const filtered = sessions.filter((s) => filterFind(s.find.id));
+    if (sort === 'rating') {
+      return [...filtered].sort((a, b) => sortByRating(a.find.id, b.find.id));
+    }
+    return [...filtered].sort((a, b) => sortByDate(a.date, b.date));
+  }, [sessions, filterFind, sort, ratings]);
+
+  // Merged list for rating sort: combines today's finds + past sessions
+  type MergedItem = { type: 'today'; find: Find; index: number } | { type: 'session'; session: FriendSession };
+  const mergedByRating = useMemo((): MergedItem[] => {
+    if (sort !== 'rating') return [];
+    const items: MergedItem[] = [];
+    todayFinds.filter((f) => filterFind(f.id)).forEach((f, i) => items.push({ type: 'today', find: f, index: i }));
+    sessions.filter((s) => filterFind(s.find.id)).forEach((s) => items.push({ type: 'session', session: s }));
+    const getFindId = (item: MergedItem) => item.type === 'today' ? item.find.id : item.session.find.id;
+    return items.sort((a, b) => sortByRating(getFindId(a), getFindId(b)));
+  }, [todayFinds, sessions, filterFind, sort, ratings]);
+
+  const filteredShared = useMemo(() => {
+    const list = sharedFinds ?? [];
+    const filtered = list.filter((item) => filterFind(item.find.id));
+    if (sort === 'rating') {
+      return [...filtered].sort((a, b) => sortByRating(a.find.id, b.find.id));
+    }
+    return [...filtered].sort((a, b) => sortByDate(a.group.created_at, b.group.created_at));
+  }, [sharedFinds, filterFind, sort, ratings]);
+
+  // Identify which shared finds have pending friend requests
+  const pendingSharedFinds = useMemo(() => {
+    if (!sharedFinds?.length || !pendingRequests?.length) return [];
+    const pendingUserIds = new Set(pendingRequests.map((r) => r.user_id));
+    return sharedFinds.filter((item) => pendingUserIds.has(item.group.creator_id));
+  }, [sharedFinds, pendingRequests]);
+
+  const showTutorial = tutorialComplete === false;
+
+  const sendInvite = useCallback(async () => {
+    const find = inviteFindRef.current;
+    const findTitle = find?.title ?? 'a find';
+    const digits = invitePhone.replace(/[^\d]/g, '');
+    if (digits.length < 10) {
+      alert.show({ title: 'Invalid number', message: 'Please enter a valid phone number.' });
+      return;
+    }
+    // Normalize to E.164 (+1XXXXXXXXXX)
+    const normalizedPhone = `+1${digits.slice(-10)}`;
+
+    // Persist the invite in the database
+    if (find && profile) {
+      try {
+        // 1. Create or re-use a friend group for this find
+        let groupId: string | null = null;
+        const existingGroup = friendGroups?.find(g => g.find_id === find.id && g.creator_id === profile.id);
+        if (existingGroup) {
+          groupId = existingGroup.id;
+        } else {
+          const { data: newGroup, error: groupErr } = await supabase
+            .from('friend_groups')
+            .insert({ find_id: find.id, creator_id: profile.id })
+            .select('id')
+            .single();
+          if (groupErr) throw groupErr;
+          groupId = newGroup.id;
+          // Add creator as a member
+          await supabase.from('friend_group_members').insert({
+            group_id: groupId,
+            user_id: profile.id,
+            invited_by: profile.id,
+            invite_status: 'joined',
+          });
+        }
+
+        // 2. Insert the friend invite record
+        const inviteCode = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+        await supabase.from('friend_invites').insert({
+          friend_group_id: groupId,
+          phone_number: normalizedPhone,
+          invite_code: inviteCode,
+          invited_by: profile.id,
+        });
+      } catch (err) {
+        console.warn('[INVITE] Failed to persist invite:', err);
+        // Continue to SMS even if DB insert fails
+      }
+    }
+
+    const message = `I'm reading "${findTitle}" on Find and want to discuss it with you! Download Find to join the conversation: https://find.app/invite`;
+    const smsUrl = `sms:${normalizedPhone}${Platform.OS === 'ios' ? '&' : '?'}body=${encodeURIComponent(message)}`;
+    try {
+      await Linking.openURL(smsUrl);
+      setShowInviteModal(false);
+      setInvitePhone('');
+    } catch {
+      alert.show({ title: 'Unable to send', message: 'Could not open your messaging app.' });
+    }
+  }, [invitePhone, profile, friendGroups]);
+
+  const shareWithFriends = useCallback(async () => {
+    const find = inviteFindRef.current;
+    if (!find || selectedFriendIds.size === 0) return;
+
+    // Capture names before clearing selection
+    const sharedNames = (friendsList ?? [])
+      .filter((f) => selectedFriendIds.has(f.friend_id))
+      .map((f) => f.friend?.first_name ?? 'Someone');
+
+    try {
+      await shareFindMutation.mutateAsync({
+        friendIds: Array.from(selectedFriendIds),
+        findId: find.id,
+      });
+      setShowInviteModal(false);
+      setSelectedFriendIds(new Set());
+      alert.show({ title: 'Shared!', message: `Sent to ${sharedNames.join(', ')}` });
+    } catch (err) {
+      alert.show({ title: 'Error', message: 'Failed to share find. Please try again.' });
+    }
+  }, [selectedFriendIds, shareFindMutation, friendsList]);
+
+  const toggleFriendSelection = useCallback((friendId: string) => {
+    setSelectedFriendIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(friendId)) {
+        next.delete(friendId);
+      } else {
+        next.add(friendId);
+      }
+      return next;
+    });
+  }, []);
+
+  if (tutorialComplete === null || loading) {
+    return (
+      <View style={[styles.container, { backgroundColor: colors.bgPrimary }]}>
+        <Text style={[styles.loadingText, { color: colors.textTertiary }]}>Loading...</Text>
+      </View>
+    );
+  }
 
   return (
     <>
-      <Animated.View style={lineStyle} pointerEvents="none" />
-      <GestureDetector gesture={tapGesture}>
-        <Animated.View style={dotStyle}>
-          <View style={styles.edgeDot}>
-            {sharedCount > 0 && (
-              <Text style={styles.edgeDotCount}>{sharedCount}</Text>
-            )}
+    <ScrollView
+      style={[styles.container, { backgroundColor: colors.bgPrimary }]}
+      contentContainerStyle={styles.content}
+    >
+      {/* Filter & sort bar */}
+      <FilterSortBar
+        filter={filter}
+        sort={sort}
+        onFilterChange={setFilter}
+        onSortChange={setSort}
+        colors={colors}
+      />
+
+      {feedMode === 'yours' ? (
+        <>
+      {/* Tutorial coach mark */}
+      {showTutorial && (
+        <TutorialBanner
+          step={tutorialStep}
+          onAdvance={advanceTutorial}
+          colors={colors}
+          firstName={profile?.first_name || 'there'}
+        />
+      )}
+
+      {/* When sorting by rating, merge today + past into one flat list */}
+      {sort === 'rating' ? (
+        mergedByRating.length > 0 ? (
+          mergedByRating.map((item) =>
+            item.type === 'today' ? (
+              <FindHeroCard
+                key={item.find.id}
+                find={item.find}
+                group={item.index === 0 ? todayGroup : null}
+                profile={profile}
+                colors={colors}
+                tutorialStep={null}
+                onTutorialAdvance={advanceTutorial}
+                onOpenInvite={openInviteModal}
+                onRead={markAsRead}
+                isRead={readSet.has(item.find.id)}
+                rating={ratings.get(item.find.id)}
+                responseCount={item.index === 0 && todayGroup ? messageCounts.get(todayGroup.id) ?? 0 : 0}
+                shareCount={shareCounts.get(item.find.id) ?? 0}
+                onRateTap={openRatingModal}
+                onCommentTap={(findId, groupId) => {
+                  router.push(`/find/${findId}?mode=friends${groupId ? `&groupId=${groupId}` : ''}&view=discuss` as any);
+                }}
+              />
+            ) : (
+              <SessionCard key={item.session.id} session={item.session} colors={colors} onRead={markAsRead} isRead={readSet.has(item.session.find.id)} rating={ratings.get(item.session.find.id)} responseCount={messageCounts.get(item.session.group?.id ?? '') ?? 0} shareCount={shareCounts.get(item.session.find.id) ?? 0} onRateTap={openRatingModal} onCommentTap={(findId, groupId) => { router.push(`/find/${findId}?mode=friends${groupId ? `&groupId=${groupId}` : ''}&view=discuss` as any); }} onOpenInvite={openInviteModal} />
+            )
+          )
+        ) : (
+          <View style={[styles.emptyCard, { backgroundColor: colors.bgSecondary, borderColor: colors.border }]}>
+            <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>No matching finds</Text>
+            <Text style={[styles.emptySubtitle, { color: colors.textSecondary }]}>Try changing your filter.</Text>
           </View>
-        </Animated.View>
-      </GestureDetector>
-    </>
-  );
-}
-
-// ---- Main Screen ----
-export default function GraphScreen() {
-  const colorScheme = useColorScheme();
-  const colors = Colors[colorScheme];
-  const { data: topics, isLoading: topicsLoading } = useTopics();
-  const { data: newFinds } = useNewFinds();
-  const { init, update, pinNode, moveNode, releaseNode } = useForceLayout();
-  const friendVisible = useFriendGraphStore((s) => s.visibleFriends.has('sarah'));
-  const toggleFriend = useFriendGraphStore((s) => s.toggle);
-
-  // Canvas size
-  const [canvasSize, setCanvasSize] = useState({ width: 0, height: 0 });
-
-  // Per-node positions that trigger re-renders (throttled from physics)
-  const [nodePositions, setNodePositions] = useState<Record<string, { x: number; y: number }>>({});
-
-  // Canvas pan/zoom shared values
-  const offsetX = useSharedValue(0);
-  const offsetY = useSharedValue(0);
-  const scale = useSharedValue(1);
-  const savedOffsetX = useRef(0);
-  const savedOffsetY = useRef(0);
-  const savedScale = useRef(1);
-
-  const today = new Date().toLocaleDateString('en-US', {
-    weekday: 'long',
-    month: 'long',
-    day: 'numeric',
-  });
-
-  const totalNewFinds = newFinds?.length ?? 0;
-
-  // Build topic node data (merge friend topics when toggled on)
-  const topicNodeData = useMemo(() => {
-    if (!topics?.length) return [];
-    const nodes = topics.map((topic) => {
-      const topicFinds = (newFinds ?? []).filter((f) => f.topic_id === topic.id);
-      const count = topicFinds.length || topic.new_count || 0;
-      return {
-        id: topic.id,
-        name: topic.name,
-        findCount: count,
-        radius: 32 + Math.min(count * 2, 16),
-        isForked: false,
-      };
-    });
-    // Overlay friend topics when toggled visible
-    if (friendVisible && isDemoMode()) {
-      for (const ft of demoFriendTopics) {
-        if (!nodes.some((n) => n.id === ft.id)) {
-          nodes.push({
-            id: ft.id,
-            name: ft.name,
-            findCount: ft.new_count || 0,
-            radius: 32 + Math.min((ft.new_count || 0) * 2, 16),
-            isForked: true, // visually marks as friend's topic
-          });
-        }
-      }
-    }
-    return nodes;
-  }, [topics, newFinds, friendVisible]);
-
-  // Build edges between topics (including cross-user and friend edges when visible)
-  const edges = useMemo(() => {
-    if (!topicNodeData.length) return [];
-    if (isDemoMode()) {
-      const base = [...demoTopicEdges];
-      // Add cross-user edges where both ends exist in current node set
-      for (const ce of demoCrossUserEdges) {
-        const hasSource = topicNodeData.some((n) => n.id === ce.source);
-        const hasTarget = topicNodeData.some((n) => n.id === ce.target);
-        if (hasSource && hasTarget) {
-          base.push(ce);
-        }
-      }
-      // Add friend's internal edges where both ends are in current node set
-      for (const fe of demoFriendEdges) {
-        const hasSource = topicNodeData.some((n) => n.id === fe.source);
-        const hasTarget = topicNodeData.some((n) => n.id === fe.target);
-        if (hasSource && hasTarget) {
-          base.push(fe);
-        }
-      }
-      return base;
-    }
-    // For real data, edges could be driven by shared finds, embeddings, etc.
-    return [];
-  }, [topicNodeData]);
-
-  // Throttled tick callback
-  const lastTickRef = useRef(0);
-  const onTick = useCallback((nodes: ForceNode[]) => {
-    const now = Date.now();
-    if (now - lastTickRef.current < 32) return; // ~30fps render updates
-    lastTickRef.current = now;
-    const positions: Record<string, { x: number; y: number }> = {};
-    for (const n of nodes) {
-      positions[n.id] = { x: n.x, y: n.y };
-    }
-    setNodePositions(positions);
-  }, []);
-
-  // Init force layout when data or canvas size changes
-  const initRef = useRef(false);
-  useEffect(() => {
-    if (!topicNodeData.length || !canvasSize.width || !canvasSize.height) return;
-    const nodeInput = topicNodeData.map((n) => ({ id: n.id, radius: n.radius }));
-    if (!initRef.current) {
-      // First load — place all nodes on a circle
-      initRef.current = true;
-      init(nodeInput, edges, canvasSize.width, canvasSize.height, onTick);
-    } else {
-      // Incremental change (e.g. friend toggle) — preserve existing positions
-      update(nodeInput, edges, canvasSize.width, canvasSize.height, onTick);
-    }
-  }, [topicNodeData, edges, canvasSize, init, update, onTick]);
-
-  const onCanvasLayout = useCallback((e: LayoutChangeEvent) => {
-    const { width, height } = e.nativeEvent.layout;
-    setCanvasSize({ width, height });
-  }, []);
-
-  // Canvas pan gesture
-  const canvasPan = Gesture.Pan()
-    .onStart(() => {
-      savedOffsetX.current = offsetX.value;
-      savedOffsetY.current = offsetY.value;
-    })
-    .onUpdate((e) => {
-      offsetX.value = savedOffsetX.current + e.translationX;
-      offsetY.value = savedOffsetY.current + e.translationY;
-    });
-
-  // Canvas pinch gesture
-  const canvasPinch = Gesture.Pinch()
-    .onStart(() => {
-      savedScale.current = scale.value;
-    })
-    .onUpdate((e) => {
-      const newScale = Math.min(Math.max(savedScale.current * e.scale, 0.4), 3);
-      scale.value = newScale;
-    });
-
-  const canvasGesture = Gesture.Simultaneous(canvasPan, canvasPinch);
-
-  // Node interaction handlers
-  const handleDragStart = useCallback((id: string, x: number, y: number) => {
-    pinNode(id, x, y);
-  }, [pinNode]);
-
-  const handleDragMove = useCallback((id: string, dx: number, dy: number) => {
-    moveNode(id, dx, dy);
-  }, [moveNode]);
-
-  const handleDragEnd = useCallback((id: string) => {
-    releaseNode(id);
-  }, [releaseNode]);
-
-  const handleTap = useCallback((id: string) => {
-    router.push(`/topic/${id}`);
-  }, []);
-
-  // Get shared find count for an edge
-  const getSharedCount = useCallback((sourceId: string, targetId: string) => {
-    const key = `${sourceId}|${targetId}`;
-    const altKey = `${targetId}|${sourceId}`;
-    const fromUser = demoEdgeFinds[key] ?? demoEdgeFinds[altKey] ?? [];
-    if (fromUser.length) return fromUser.length;
-    const fromCross = demoCrossUserEdgeFinds[key] ?? demoCrossUserEdgeFinds[altKey] ?? [];
-    if (fromCross.length) return fromCross.length;
-    const fromFriend = demoFriendEdgeFinds[key] ?? demoFriendEdgeFinds[altKey] ?? [];
-    return fromFriend.length;
-  }, []);
-
-  const handleEdgeDotTap = useCallback((sourceId: string, targetId: string) => {
-    router.push(`/connection/${sourceId}_${targetId}`);
-  }, []);
-
-  return (
-    <View style={[styles.container, { backgroundColor: colors.bgPrimary }]}>
-      {/* Header */}
-      <View style={styles.header}>
-        <View>
-          <Text style={[styles.date, { color: colors.textSecondary }]}>{today}</Text>
-          <Text style={[styles.findsCount, { color: colors.textTertiary }]}>
-            {totalNewFinds > 0
-              ? `${totalNewFinds} new Find${totalNewFinds !== 1 ? 's' : ''} today`
-              : 'No new Finds'
-            }
+        )
+      ) : (
+        <>
+      {/* Today's Friend Finds */}
+      {filteredTodayFinds.length > 0 ? (
+        filteredTodayFinds.map((todayFind, i) => (
+          <FindHeroCard
+            key={todayFind.id}
+            find={todayFind}
+            group={i === 0 ? todayGroup : null}
+            profile={profile}
+            colors={colors}
+            tutorialStep={i === 0 && showTutorial ? tutorialStep : null}
+            onTutorialAdvance={advanceTutorial}
+            onOpenInvite={openInviteModal}
+            onRead={markAsRead}
+            isRead={readSet.has(todayFind.id)}
+            rating={ratings.get(todayFind.id)}
+            responseCount={i === 0 && todayGroup ? messageCounts.get(todayGroup.id) ?? 0 : 0}
+            shareCount={shareCounts.get(todayFind.id) ?? 0}
+            onRateTap={openRatingModal}
+            onCommentTap={(findId, groupId) => {
+              router.push(`/find/${findId}?mode=friends${groupId ? `&groupId=${groupId}` : ''}&view=discuss` as any);
+            }}
+          />
+        ))
+      ) : filter !== 'all' ? (
+        <View style={[styles.emptyCard, { backgroundColor: colors.bgSecondary, borderColor: colors.border }]}>
+          <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>No matching finds</Text>
+          <Text style={[styles.emptySubtitle, { color: colors.textSecondary }]}>Try changing your filter.</Text>
+        </View>
+      ) : findError && filteredSessions.length === 0 ? (
+        <View style={[styles.emptyCard, { backgroundColor: colors.bgSecondary, borderColor: colors.border }]}>
+          <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>Couldn't load your finds</Text>
+          <Text style={[styles.emptySubtitle, { color: colors.textSecondary }]}>
+            Please check your connection and try again.
           </Text>
         </View>
-        <View style={styles.headerButtons}>
-          <Pressable
-            style={[
-              styles.friendToggle,
-              friendVisible
-                ? { backgroundColor: palette.podcast + '25', borderColor: palette.podcast }
-                : { borderColor: colors.border },
-            ]}
-            onPress={() => toggleFriend('sarah')}
+      ) : null}
+
+      {/* Past Friend Sessions */}
+      {filteredSessions.length > 0 && (
+        <View style={styles.historySection}>
+          {filteredSessions.map((session) => (
+            <SessionCard key={session.id} session={session} colors={colors} onRead={markAsRead} isRead={readSet.has(session.find.id)} rating={ratings.get(session.find.id)} responseCount={messageCounts.get(session.group?.id ?? '') ?? 0} shareCount={shareCounts.get(session.find.id) ?? 0} onRateTap={openRatingModal} onCommentTap={(findId, groupId) => { router.push(`/find/${findId}?mode=friends${groupId ? `&groupId=${groupId}` : ''}&view=discuss` as any); }} onOpenInvite={openInviteModal} />
+          ))}
+        </View>
+      )}
+        </>
+      )}
+        </>
+      ) : (
+        <>
+      {/* Shared with you */}
+      {/* Pending shared finds — needs friend request acceptance */}
+      {pendingSharedFinds.length > 0 && pendingSharedFinds.map((item) => {
+        const request = pendingRequests?.find((r) => r.user_id === item.group.creator_id);
+        if (!request) return null;
+        return (
+          <View
+            key={`pending-${item.group.id}`}
+            style={[styles.findCard, { backgroundColor: colors.bgSecondary, borderColor: palette.accent, borderWidth: 1.5 }]}
           >
-            <View style={[
-              styles.friendToggleDot,
-              { backgroundColor: friendVisible ? palette.podcast : colors.textTertiary },
-            ]} />
-            <Text style={[
-              styles.friendToggleText,
-              { color: friendVisible ? palette.podcast : colors.textTertiary },
-            ]}>
-              @sarah
-            </Text>
-          </Pressable>
-          <Pressable
-            style={[styles.addButton, { backgroundColor: colors.accent }]}
-            onPress={() => router.push('/topic/new')}
-          >
-            <Text style={styles.addButtonText}>+ Add Topic</Text>
+            <View style={styles.cardBody}>
+              <Text style={[styles.sharedByLabel, { color: palette.accent, marginBottom: 4 }]}>
+                {item.sharedBy} wants to discuss a find with you
+              </Text>
+              <Text style={[styles.findTitle, { color: colors.textPrimary }]}>{item.find.title}</Text>
+              <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
+                <Pressable
+                  style={{ paddingVertical: 8, paddingHorizontal: 16, borderRadius: 8, backgroundColor: colors.textTertiary }}
+                  onPress={async () => {
+                    try {
+                      await respondMutation.mutateAsync({ friendshipId: request.id, accept: false });
+                    } catch {}
+                  }}
+                  disabled={respondMutation.isPending}
+                >
+                  <Text style={{ color: '#fff', fontSize: 14, fontWeight: '600' }}>Decline</Text>
+                </Pressable>
+                <Pressable
+                  style={{ paddingVertical: 8, paddingHorizontal: 16, borderRadius: 8, backgroundColor: palette.accent, flex: 1, alignItems: 'center' }}
+                  onPress={() => {
+                    markAsRead(item.find.id);
+                    router.push(`/find/${item.find.id}?mode=friends&groupId=${item.group.id}` as any);
+                  }}
+                >
+                  <Text style={{ color: '#fff', fontSize: 14, fontWeight: '600' }}>View find</Text>
+                </Pressable>
+              </View>
+            </View>
+          </View>
+        );
+      })}
+      {sharedLoading ? (
+        <Text style={[styles.loadingText, { color: colors.textTertiary }]}>Loading shared finds...</Text>
+      ) : filteredShared.length > 0 ? (
+        filteredShared.map((item) => (
+          <SharedFindCard
+            key={item.group.id}
+            find={item.find}
+            group={item.group}
+            sharedBy={item.sharedBy}
+            colors={colors}
+            onRead={markAsRead}
+            isRead={readSet.has(item.find.id)}
+            rating={ratings.get(item.find.id)}
+            responseCount={messageCounts.get(item.group.id) ?? 0}
+            onRateTap={openRatingModal}
+            onCommentTap={(findId, groupId) => {
+              router.push(`/find/${findId}?mode=friends&groupId=${groupId}&view=discuss` as any);
+            }}
+          />
+        ))
+      ) : (
+        <View style={[styles.emptyCard, { backgroundColor: colors.bgSecondary, borderColor: colors.border }]}>
+          <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>
+            {filter !== 'all' ? 'No matching finds' : 'Nothing shared yet'}
+          </Text>
+          <Text style={[styles.emptySubtitle, { color: colors.textSecondary }]}>
+            {filter !== 'all' ? 'Try changing your filter.' : 'When friends share finds with you, they\'ll appear here.'}
+          </Text>
+        </View>
+      )}
+        </>
+      )}
+    </ScrollView>
+
+    {/* Invite Modal */}
+    <Modal visible={showInviteModal} transparent animationType="fade">
+      <View style={inv.overlay}>
+        <View style={[inv.modal, { backgroundColor: colors.bgSecondary }]}>
+          <Text style={[inv.modalTitle, { color: colors.textPrimary }]}>Share this find</Text>
+
+          {/* Tab toggle */}
+          {friendsList && friendsList.length > 0 && (
+            <View style={[inv.tabRow, { borderColor: colors.border }]}>
+              <Pressable
+                style={[inv.tab, inviteTab === 'friends' && { backgroundColor: palette.accent }]}
+                onPress={() => setInviteTab('friends')}
+              >
+                <Text style={[inv.tabText, { color: inviteTab === 'friends' ? '#fff' : colors.textSecondary }]}>Friends</Text>
+              </Pressable>
+              <Pressable
+                style={[inv.tab, inviteTab === 'phone' && { backgroundColor: palette.accent }]}
+                onPress={() => setInviteTab('phone')}
+              >
+                <Text style={[inv.tabText, { color: inviteTab === 'phone' ? '#fff' : colors.textSecondary }]}>Invite new</Text>
+              </Pressable>
+            </View>
+          )}
+
+          {inviteTab === 'phone' || !friendsList?.length ? (
+            <>
+              <Text style={[inv.modalSubtitle, { color: colors.textSecondary }]}>
+                Enter their phone number to send them a text invite.
+              </Text>
+              <TextInput
+                style={[inv.phoneInput, { backgroundColor: colors.bgPrimary, color: colors.textPrimary, borderColor: colors.border }]}
+                value={invitePhone}
+                onChangeText={setInvitePhone}
+                placeholder="(555) 123-4567"
+                placeholderTextColor={palette.textTertiary}
+                keyboardType="phone-pad"
+                autoFocus
+              />
+              <Pressable
+                style={[inv.sendBtn, { backgroundColor: palette.accent, opacity: invitePhone.replace(/[^\d]/g, '').length >= 10 ? 1 : 0.4 }]}
+                onPress={() => sendInvite()}
+                disabled={invitePhone.replace(/[^\d]/g, '').length < 10}
+              >
+                <Text style={inv.sendBtnText}>Send invite</Text>
+              </Pressable>
+            </>
+          ) : (
+            <>
+              <Text style={[inv.modalSubtitle, { color: colors.textSecondary }]}>
+                Select friends to share this find with.
+              </Text>
+              <ScrollView style={inv.friendList} showsVerticalScrollIndicator={false}>
+                {friendsList.map((friendship: Friendship) => {
+                  const friend = friendship.friend;
+                  if (!friend) return null;
+                  const isSelected = selectedFriendIds.has(friend.id);
+                  return (
+                    <Pressable
+                      key={friend.id}
+                      style={[inv.friendRow, { borderColor: colors.border }]}
+                      onPress={() => toggleFriendSelection(friend.id)}
+                    >
+                      <View style={[inv.friendAvatar, { backgroundColor: palette.accent }]}>
+                        <Text style={inv.friendAvatarText}>
+                          {(friend.first_name ?? '?')[0].toUpperCase()}
+                        </Text>
+                      </View>
+                      <Text style={[inv.friendName, { color: colors.textPrimary }]}>
+                        {formatDisplayName(friend.first_name, friend.last_name)}
+                      </Text>
+                      <Ionicons
+                        name={isSelected ? 'checkmark-circle' : 'ellipse-outline'}
+                        size={24}
+                        color={isSelected ? palette.accent : colors.textTertiary}
+                      />
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+              <Pressable
+                style={[inv.sendBtn, { backgroundColor: palette.accent, opacity: selectedFriendIds.size > 0 ? 1 : 0.4 }]}
+                onPress={shareWithFriends}
+                disabled={selectedFriendIds.size === 0 || shareFindMutation.isPending}
+              >
+                <Text style={inv.sendBtnText}>
+                  {shareFindMutation.isPending ? 'Sharing...' : `Share with ${selectedFriendIds.size || ''} friend${selectedFriendIds.size !== 1 ? 's' : ''}`}
+                </Text>
+              </Pressable>
+            </>
+          )}
+
+          <Pressable style={inv.cancelBtn} onPress={() => setShowInviteModal(false)}>
+            <Text style={[inv.cancelBtnText, { color: colors.textTertiary }]}>Cancel</Text>
           </Pressable>
         </View>
       </View>
+    </Modal>
 
-      {/* Graph area */}
-      {topicsLoading ? (
-        <View style={styles.graphContainerEmpty}>
-          <Text style={[styles.emptyText, { color: colors.textTertiary }]}>
-            Loading your sift...
-          </Text>
-        </View>
-      ) : !topics?.length ? (
-        <View style={styles.graphContainerEmpty}>
-          <View style={styles.emptyState}>
-            <Text style={styles.emptyIcon}>🔭</Text>
-            <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>
-              Your knowledge graph starts here
-            </Text>
-            <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
-              Create your first Topic to start discovering{'\n'}articles, videos, podcasts, and more
-            </Text>
-            <Pressable
-              style={[styles.emptyButton, { backgroundColor: colors.accent }]}
-              onPress={() => router.push('/topic/new')}
-            >
-              <Text style={styles.addButtonText}>Create your first Topic</Text>
-            </Pressable>
+    {/* Star Rating Modal */}
+    <Modal visible={ratingModalFindId !== null} transparent animationType="fade">
+      <Pressable style={inv.overlay} onPress={() => setRatingModalFindId(null)}>
+        <View style={[inv.modal, { backgroundColor: colors.bgSecondary }]}>
+          <Text style={[inv.modalTitle, { color: colors.textPrimary }]}>Rate this find</Text>
+          <View style={rat.starRow}>
+            {[1, 2, 3, 4, 5].map((star) => (
+              <Pressable key={star} onPress={() => submitRating(star)} style={rat.starBtn}>
+                <Ionicons
+                  name={star <= ratingModalValue ? 'star' : 'star-outline'}
+                  size={36}
+                  color={star <= ratingModalValue ? palette.accent : colors.textTertiary}
+                />
+              </Pressable>
+            ))}
           </View>
         </View>
-      ) : (
-        <GestureDetector gesture={canvasGesture}>
-          <View style={styles.graphContainerFull} onLayout={onCanvasLayout}>
-            {/* Edge connections with tappable dots (render below nodes) */}
-            {edges.map((edge) => {
-              const srcPos = nodePositions[edge.source];
-              const tgtPos = nodePositions[edge.target];
-              if (!srcPos || !tgtPos) return null;
-              return (
-                <EdgeConnection
-                  key={`${edge.source}-${edge.target}`}
-                  sourceId={edge.source}
-                  targetId={edge.target}
-                  x1={srcPos.x}
-                  y1={srcPos.y}
-                  x2={tgtPos.x}
-                  y2={tgtPos.y}
-                  sharedCount={getSharedCount(edge.source, edge.target)}
-                  canvasOffsetX={offsetX}
-                  canvasOffsetY={offsetY}
-                  canvasScale={scale}
-                  onDotTap={handleEdgeDotTap}
-                />
-              );
-            })}
-            {/* Topic nodes */}
-            {topicNodeData.map((topic) => {
-              const pos = nodePositions[topic.id];
-              if (!pos) return null;
-              return (
-                <TopicNode
-                  key={topic.id}
-                  id={topic.id}
-                  name={topic.name}
-                  findCount={topic.findCount}
-                  radius={topic.radius}
-                  x={pos.x}
-                  y={pos.y}
-                  isForked={topic.isForked}
-                  canvasOffsetX={offsetX}
-                  canvasOffsetY={offsetY}
-                  canvasScale={scale}
-                  onDragStart={handleDragStart}
-                  onDragMove={handleDragMove}
-                  onDragEnd={handleDragEnd}
-                  onTap={handleTap}
-                  colors={colors}
-                />
-              );
-            })}
-          </View>
-        </GestureDetector>
+      </Pressable>
+    </Modal>
+
+    <AppAlert {...alert.props} />
+  </>
+  );
+}
+
+// ─── Tutorial Banner ────────────────────────────────────────
+
+function TutorialBanner({
+  step,
+  onAdvance,
+  colors,
+  firstName,
+}: {
+  step: TutorialStep;
+  onAdvance: (next: TutorialStep | 'done') => void;
+  colors: any;
+  firstName: string;
+}) {
+  const stepIdx = TUTORIAL_STEPS.indexOf(step);
+
+  const content: Record<TutorialStep, { title: string; body: string }> = {
+    read: {
+      title: `Welcome, ${firstName}!`,
+      body: 'You\'ve got 3 finds waiting below, a welcome gift! Starting tomorrow, you\'ll get one new find daily. Give them a read and share your take on the conversation starters.',
+    },
+    discuss: {
+      title: 'Great, you\'ve read your find!',
+      body: 'Now invite your friends to discuss it with you. Tap "Share with friends" below to start a conversation.',
+    },
+    invite: {
+      title: 'One last thing',
+      body: 'You can share finds with friends anytime. Send them a link and once they join, you\'ll have a group chat to discuss together.',
+    },
+  };
+
+  const { title, body } = content[step];
+
+  return (
+    <View style={[tut.banner, { backgroundColor: palette.accent + '12', borderColor: palette.accent + '30' }]}>
+      {/* Step indicator */}
+      <View style={tut.stepRow}>
+        {TUTORIAL_STEPS.map((_, i) => (
+          <View
+            key={i}
+            style={[tut.stepDot, i <= stepIdx ? tut.stepDotActive : tut.stepDotInactive]}
+          />
+        ))}
+      </View>
+      <Text style={[tut.bannerTitle, { color: colors.textPrimary }]}>{title}</Text>
+      <Text style={[tut.bannerBody, { color: colors.textSecondary }]}>{body}</Text>
+      {step === 'invite' && (
+        <Pressable
+          style={[tut.gotItBtn, { backgroundColor: palette.accent }]}
+          onPress={() => onAdvance('done')}
+        >
+          <Text style={tut.gotItBtnText}>Got it!</Text>
+        </Pressable>
       )}
     </View>
   );
 }
 
+// ─── Hero Card for today's friend find ──────────────────────
+
+function FindHeroCard({
+  find,
+  group,
+  profile,
+  colors,
+  tutorialStep,
+  onTutorialAdvance,
+  onOpenInvite,
+  onRead,
+  isRead,
+  rating,
+  responseCount,
+  shareCount,
+  onRateTap,
+  onCommentTap,
+}: {
+  find: Find;
+  group: FriendGroup | null;
+  profile: any;
+  colors: any;
+  tutorialStep: TutorialStep | null;
+  onTutorialAdvance: (next: TutorialStep | 'done') => void;
+  onOpenInvite: (find: Find) => void;
+  onRead: (findId: string) => void;
+  isRead: boolean;
+  rating?: number;
+  responseCount: number;
+  shareCount: number;
+  onRateTap: (findId: string) => void;
+  onCommentTap: (findId: string, groupId?: string) => void;
+}) {
+  const typeInfo = CONTENT_TYPES[find.content_type];
+
+  const handlePress = () => {
+    if (tutorialStep === 'read') {
+      onTutorialAdvance('discuss');
+    }
+    onRead(find.id);
+    if (group) {
+      router.push(`/find/${find.id}?mode=friends&groupId=${group.id}` as any);
+    } else {
+      router.push(`/find/${find.id}?mode=friends` as any);
+    }
+  };
+
+  const handleShare = () => {
+    if (tutorialStep === 'discuss') {
+      onTutorialAdvance('invite');
+    }
+    onOpenInvite(find);
+  };
+
+  return (
+    <Pressable
+      style={[styles.findCard, { backgroundColor: colors.bgSecondary, borderColor: colors.border, borderLeftColor: palette.accent, borderLeftWidth: 3 }]}
+      onPress={handlePress}
+    >
+      <View style={styles.cardBody}>
+        <View style={styles.findMeta}>
+          <View style={[styles.typeBadge, { backgroundColor: palette[typeInfo.color] + '15' }]}>
+            <Text style={[styles.typeIcon, { color: palette[typeInfo.color] }]}>{typeInfo.icon}</Text>
+            <Text style={[styles.typeLabel, { color: palette[typeInfo.color] }]}>{typeInfo.label}</Text>
+          </View>
+          <Text style={[styles.sourceName, { color: colors.textTertiary }]} numberOfLines={1}>{find.source_name}</Text>
+          {!isRead && <View style={fsb.unreadDot} />}
+          <View style={styles.todayPill}>
+            <Text style={styles.todayPillText}>Today's find</Text>
+          </View>
+        </View>
+        <Text style={[styles.findTitle, { color: colors.textPrimary, opacity: isRead ? 0.6 : 1 }]}>{find.title}</Text>
+      </View>
+      <View style={styles.cardFooter}>
+        <View style={styles.footerLeft}>
+          <Pressable
+            style={[styles.footerStat, { borderColor: colors.border }]}
+            onPress={(e) => {
+              e.stopPropagation?.();
+              onRateTap(find.id);
+            }}
+          >
+            <Ionicons name={rating != null ? 'star' : 'star-outline'} size={14} color={rating != null ? palette.accent : colors.textTertiary} />
+            {rating != null && <Text style={[styles.footerStatText, { color: colors.textSecondary }]}>{rating}</Text>}
+          </Pressable>
+          <Pressable
+            style={[styles.footerStat, { borderColor: colors.border }]}
+            onPress={(e) => {
+              e.stopPropagation?.();
+              onCommentTap(find.id, group?.id);
+            }}
+          >
+            <Ionicons name="chatbubble-outline" size={14} color={colors.textTertiary} />
+            <Text style={[styles.footerStatText, { color: colors.textSecondary }]}>{responseCount}</Text>
+          </Pressable>
+          <Pressable
+            style={[
+              styles.footerStat,
+              { borderColor: colors.border },
+              (tutorialStep === 'discuss' || tutorialStep === 'invite') && tut.highlightedShareBtn,
+            ]}
+            onPress={(e) => {
+              e.stopPropagation?.();
+              handleShare();
+            }}
+          >
+            <Ionicons name="arrow-redo-outline" size={16} color={colors.textSecondary} />
+            {shareCount > 0 && <Text style={[styles.footerStatText, { color: colors.textSecondary }]}>{shareCount}</Text>}
+          </Pressable>
+        </View>
+        <View style={[styles.categoryBadge, { backgroundColor: colors.textTertiary + '12' }]}>
+          <Text style={styles.categoryEmoji}>{CATEGORY_META[find.category].emoji}</Text>
+          <Text style={[styles.categoryLabel, { color: colors.textSecondary }]}>{CATEGORY_META[find.category].label}</Text>
+        </View>
+      </View>
+    </Pressable>
+  );
+}
+
+// ─── Shared find card ───────────────────────────────────────
+
+function SharedFindCard({
+  find,
+  group,
+  sharedBy,
+  colors,
+  onRead,
+  isRead,
+  rating,
+  responseCount,
+  onRateTap,
+  onCommentTap,
+}: {
+  find: Find;
+  group: FriendGroup;
+  sharedBy: string;
+  colors: any;
+  onRead: (findId: string) => void;
+  isRead: boolean;
+  rating?: number;
+  responseCount: number;
+  onRateTap: (findId: string) => void;
+  onCommentTap: (findId: string, groupId: string) => void;
+}) {
+  const typeInfo = CONTENT_TYPES[find.content_type];
+
+  return (
+    <Pressable
+      style={[styles.findCard, { backgroundColor: colors.bgSecondary, borderColor: colors.border }]}
+      onPress={() => {
+        onRead(find.id);
+        router.push(`/find/${find.id}?mode=friends&groupId=${group.id}` as any);
+      }}
+    >
+      <View style={styles.cardBody}>
+        <View style={styles.findMeta}>
+          <View style={[styles.typeBadge, { backgroundColor: palette[typeInfo.color] + '15' }]}>
+            <Text style={[styles.typeIcon, { color: palette[typeInfo.color] }]}>{typeInfo.icon}</Text>
+            <Text style={[styles.typeLabel, { color: palette[typeInfo.color] }]}>{typeInfo.label}</Text>
+          </View>
+          <Text style={[styles.sourceName, { color: colors.textTertiary }]} numberOfLines={1}>{find.source_name}</Text>
+          {!isRead && <View style={fsb.unreadDot} />}
+        </View>
+        <Text style={[styles.findTitle, { color: colors.textPrimary, opacity: isRead ? 0.6 : 1 }]}>{find.title}</Text>
+        <Text style={[styles.sharedByLabel, { color: palette.accent }]}>
+          From {sharedBy}
+        </Text>
+      </View>
+      <View style={styles.cardFooter}>
+        <View style={styles.footerLeft}>
+          <Pressable
+            style={[styles.footerStat, { borderColor: colors.border }]}
+            onPress={(e) => {
+              e.stopPropagation?.();
+              onRateTap(find.id);
+            }}
+          >
+            <Ionicons name={rating != null ? 'star' : 'star-outline'} size={14} color={rating != null ? palette.accent : colors.textTertiary} />
+            {rating != null && <Text style={[styles.footerStatText, { color: colors.textSecondary }]}>{rating}</Text>}
+          </Pressable>
+          <Pressable
+            style={[styles.footerStat, { borderColor: colors.border }]}
+            onPress={(e) => {
+              e.stopPropagation?.();
+              onCommentTap(find.id, group.id);
+            }}
+          >
+            <Ionicons name="chatbubble-outline" size={14} color={colors.textTertiary} />
+            <Text style={[styles.footerStatText, { color: colors.textSecondary }]}>{responseCount}</Text>
+          </Pressable>
+        </View>
+        <View style={[styles.categoryBadge, { backgroundColor: colors.textTertiary + '12' }]}>
+          <Text style={styles.categoryEmoji}>{CATEGORY_META[find.category].emoji}</Text>
+          <Text style={[styles.categoryLabel, { color: colors.textSecondary }]}>{CATEGORY_META[find.category].label}</Text>
+        </View>
+      </View>
+    </Pressable>
+  );
+}
+
+// ─── History session card ───────────────────────────────────
+
+function SessionCard({ session, colors, onRead, isRead, rating, responseCount, shareCount, onRateTap, onCommentTap, onOpenInvite }: { session: FriendSession; colors: any; onRead: (findId: string) => void; isRead: boolean; rating?: number; responseCount: number; shareCount: number; onRateTap: (findId: string) => void; onCommentTap: (findId: string, groupId: string) => void; onOpenInvite: (find: Find) => void }) {
+  const typeInfo = CONTENT_TYPES[session.find.content_type];
+  const dateStr = new Date(session.date).toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+  });
+  const memberNames = (session.group?.members ?? [])
+    .filter((m) => m.first_name !== 'Jalen') // filter self in demo — will use profile in real
+    .map((m) => formatDisplayName(m.first_name, m.last_name))
+    .join(', ');
+
+  return (
+    <Pressable
+      style={[styles.findCard, { backgroundColor: colors.bgSecondary, borderColor: colors.border }]}
+      onPress={() => {
+        onRead(session.find.id);
+        const url = session.group
+          ? `/find/${session.find.id}?mode=friends&groupId=${session.group.id}`
+          : `/find/${session.find.id}?mode=friends`;
+        router.push(url as any);
+      }}
+    >
+      <View style={styles.cardBody}>
+        <View style={styles.findMeta}>
+          <View style={[styles.typeBadge, { backgroundColor: palette[typeInfo.color] + '15' }]}>
+            <Text style={[styles.typeIcon, { color: palette[typeInfo.color] }]}>{typeInfo.icon}</Text>
+            <Text style={[styles.typeLabel, { color: palette[typeInfo.color] }]}>{typeInfo.label}</Text>
+          </View>
+          <Text style={[styles.sourceName, { color: colors.textTertiary }]} numberOfLines={1}>{session.find.source_name}</Text>
+          {!isRead && <View style={fsb.unreadDot} />}
+          <Text style={[styles.sessionDate, { color: colors.textTertiary, marginLeft: 'auto' }]}>{dateStr}</Text>
+        </View>
+        <Text style={[styles.findTitle, { color: colors.textPrimary, opacity: isRead ? 0.6 : 1 }]} numberOfLines={2}>
+          {session.find.title}
+        </Text>
+      </View>
+      <View style={styles.cardFooter}>
+        <View style={styles.footerLeft}>
+          <Pressable
+            style={[styles.footerStat, { borderColor: colors.border }]}
+            onPress={(e) => {
+              e.stopPropagation?.();
+              onRateTap(session.find.id);
+            }}
+          >
+            <Ionicons name={rating != null ? 'star' : 'star-outline'} size={14} color={rating != null ? palette.accent : colors.textTertiary} />
+            {rating != null && <Text style={[styles.footerStatText, { color: colors.textSecondary }]}>{rating}</Text>}
+          </Pressable>
+          <Pressable
+            style={[styles.footerStat, { borderColor: colors.border }]}
+            onPress={(e) => {
+              e.stopPropagation?.();
+              onCommentTap(session.find.id, session.group?.id ?? '');
+            }}
+          >
+            <Ionicons name="chatbubble-outline" size={14} color={colors.textTertiary} />
+            <Text style={[styles.footerStatText, { color: colors.textSecondary }]}>{responseCount}</Text>
+          </Pressable>
+          <Pressable
+            style={[styles.footerStat, { borderColor: colors.border }]}
+            onPress={(e) => {
+              e.stopPropagation?.();
+              onOpenInvite(session.find);
+            }}
+          >
+            <Ionicons name="arrow-redo-outline" size={16} color={colors.textSecondary} />
+            {shareCount > 0 && <Text style={[styles.footerStatText, { color: colors.textSecondary }]}>{shareCount}</Text>}
+          </Pressable>
+        </View>
+        <View style={[styles.categoryBadge, { backgroundColor: colors.textTertiary + '12' }]}>
+          <Text style={styles.categoryEmoji}>{CATEGORY_META[session.find.category].emoji}</Text>
+          <Text style={[styles.categoryLabel, { color: colors.textSecondary }]}>{CATEGORY_META[session.find.category].label}</Text>
+        </View>
+      </View>
+    </Pressable>
+  );
+}
+
+// ─── Filter & Sort Bar ──────────────────────────────────────
+
+function FilterSortBar({
+  filter,
+  sort,
+  onFilterChange,
+  onSortChange,
+  colors,
+}: {
+  filter: 'all' | 'read' | 'unread';
+  sort: 'date' | 'rating';
+  onFilterChange: (f: 'all' | 'read' | 'unread') => void;
+  onSortChange: (s: 'date' | 'rating') => void;
+  colors: any;
+}) {
+  const filters: { key: 'all' | 'read' | 'unread'; label: string }[] = [
+    { key: 'all', label: 'All' },
+    { key: 'read', label: 'Read' },
+    { key: 'unread', label: 'Unread' },
+  ];
+  const sorts: { key: 'date' | 'rating'; label: string }[] = [
+    { key: 'date', label: 'Date' },
+    { key: 'rating', label: 'Rating' },
+  ];
+
+  return (
+    <View style={fsb.row}>
+      <View style={[styles.toggle, { backgroundColor: colors.bgSecondary, borderColor: colors.border }]}>
+        {filters.map((f) => (
+          <Pressable
+            key={f.key}
+            style={[styles.toggleBtn, filter === f.key && { backgroundColor: colors.textSecondary }]}
+            onPress={() => onFilterChange(f.key)}
+          >
+            <Text style={[styles.toggleText, { color: filter === f.key ? '#fff' : colors.textSecondary }]}>
+              {f.label}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+      <View style={[styles.toggle, { backgroundColor: colors.bgSecondary, borderColor: colors.border }]}>
+        {sorts.map((s) => (
+          <Pressable
+            key={s.key}
+            style={[styles.toggleBtn, sort === s.key && { backgroundColor: colors.textSecondary }]}
+            onPress={() => onSortChange(s.key)}
+          >
+            <Text style={[styles.toggleText, { color: sort === s.key ? '#fff' : colors.textSecondary }]}>
+              {s.label}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+// ─── Styles ─────────────────────────────────────────────────
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  header: {
+  content: {
+    padding: 20,
+    paddingBottom: 40,
+  },
+  loadingText: {
+    textAlign: 'center',
+    marginTop: 60,
+    fontSize: 15,
+  },
+  toggle: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingTop: 8,
-    paddingBottom: 12,
-  },
-  date: {
-    fontSize: 14,
-    fontWeight: '500',
-  },
-  findsCount: {
-    fontSize: 13,
-    marginTop: 2,
-  },
-  addButton: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 20,
-  },
-  friendToggle: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 20,
-    borderWidth: 1.5,
-    gap: 6,
-  },
-  friendToggleDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
-  friendToggleText: {
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  headerButtons: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  addButtonText: {
-    color: '#FFF',
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  graphContainerFull: {
-    flex: 1,
+    borderRadius: 8,
+    borderWidth: 1,
     overflow: 'hidden',
   },
-  graphContainerEmpty: {
-    flex: 1,
+  toggleBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  emptyState: {
-    alignItems: 'center',
-    padding: 24,
+  toggleText: {
+    fontSize: 13,
+    fontWeight: '600',
   },
-  emptyIcon: {
-    fontSize: 48,
+  notifDot: {
+    position: 'absolute',
+    top: 4,
+    right: 4,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#FF3B30',
+  },
+  sharedByLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    marginTop: 8,
+  },
+  emptyCard: {
+    borderRadius: 12,
+    borderWidth: 1,
+    padding: 32,
+    alignItems: 'center',
     marginBottom: 16,
   },
   emptyTitle: {
     fontSize: 20,
     fontWeight: '600',
     marginBottom: 8,
-    textAlign: 'center',
   },
-  emptyText: {
+  emptySubtitle: {
     fontSize: 15,
     textAlign: 'center',
     lineHeight: 22,
   },
-  emptyButton: {
-    paddingHorizontal: 24,
-    paddingVertical: 12,
-    borderRadius: 24,
-    marginTop: 24,
+  findCard: {
+    borderRadius: 12,
+    borderWidth: 1,
+    overflow: 'hidden',
+    marginBottom: 12,
   },
-  // Node styles
-  nodeGlow: {
-    position: 'absolute',
-    borderWidth: 2,
-    opacity: 0.3,
+  cardBody: {
+    padding: 14,
   },
-  nodeCircle: {
-    position: 'absolute',
+  findMeta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 10,
+  },
+  typeBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 6,
+  },
+  typeIcon: {
+    fontSize: 12,
+  },
+  typeLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  sourceName: {
+    fontSize: 13,
+  },
+  categoryBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  categoryEmoji: {
+    fontSize: 11,
+  },
+  categoryLabel: {
+    fontSize: 11,
+    fontWeight: '500',
+  },
+  todayPill: {
+    marginLeft: 'auto',
+    backgroundColor: 'transparent',
+    borderWidth: 1.5,
+    borderColor: palette.accent,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: 10,
+  },
+  todayPillText: {
+    color: palette.accent,
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.2,
+  },
+  findTitle: {
+    fontSize: 17,
+    fontWeight: '600',
+    lineHeight: 23,
+    marginBottom: 0,
+    letterSpacing: -0.2,
+  },
+  findActions: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  readButton: {
+    height: 46,
+    borderRadius: 10,
     justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: '#6C5CE7',
+  },
+  readButtonText: {
+    fontSize: 16,
+    fontWeight: '500',
+    color: '#FFFFFF',
+  },
+  groupSection: {
+    marginTop: 4,
+  },
+  memberRow: {
+    flexDirection: 'row',
+    gap: 20,
+    marginBottom: 12,
+  },
+  memberItem: {
+    alignItems: 'center',
+    gap: 6,
+  },
+  memberAvatar: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  memberAvatarText: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#FFFFFF',
+  },
+  memberName: {
+    fontSize: 13,
+    fontWeight: '500',
+  },
+  chatButton: {
+    height: 46,
+    borderRadius: 10,
+    borderWidth: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  chatButtonText: {
+    fontSize: 15,
+    fontWeight: '500',
+  },
+  shareButton: {
+    height: 46,
+    borderRadius: 10,
+    borderWidth: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  shareButtonText: {
+    fontSize: 15,
+    fontWeight: '500',
+  },
+  cardFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 14,
+    paddingTop: 0,
+    paddingBottom: 10,
+  },
+  footerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  footerStat: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    borderWidth: 1,
+    borderRadius: 16,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  footerStatText: {
+    fontSize: 13,
+    fontWeight: '500',
+  },
+  shareBtn: {
+    borderWidth: 1,
+    borderRadius: 16,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  // History
+  historySection: {
+    marginTop: 0,
+  },
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    marginBottom: 12,
+    letterSpacing: -0.2,
+  },
+  sessionCard: {
+    borderRadius: 12,
+    borderWidth: 1,
+    padding: 16,
+    marginBottom: 12,
+  },
+  sessionMeta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 8,
+  },
+  typeBadgeSmall: {
+    width: 24,
+    height: 24,
+    borderRadius: 6,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  typeIconSmall: {
+    fontSize: 11,
+  },
+  sessionDate: {
+    fontSize: 13,
+  },
+  sessionTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    lineHeight: 22,
+    marginBottom: 4,
+    letterSpacing: -0.2,
+  },
+  sessionSource: {
+    fontSize: 13,
+    marginBottom: 4,
+  },
+  sessionMembers: {
+    fontSize: 13,
+    fontStyle: 'italic',
+  },
+});
+
+// ─── Tutorial styles ────────────────────────────────────────
+
+const tut = StyleSheet.create({
+  banner: {
+    borderRadius: 12,
+    borderWidth: 1,
+    padding: 18,
+    marginBottom: 16,
+  },
+  stepRow: {
+    flexDirection: 'row',
+    gap: 6,
+    marginBottom: 12,
+  },
+  stepDot: {
+    height: 4,
+    flex: 1,
+    borderRadius: 2,
+  },
+  stepDotActive: {
+    backgroundColor: palette.accent,
+  },
+  stepDotInactive: {
+    backgroundColor: palette.accent + '30',
+  },
+  bannerTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    marginBottom: 6,
+    letterSpacing: -0.2,
+  },
+  bannerBody: {
+    fontSize: 15,
+    lineHeight: 22,
+  },
+  gotItBtn: {
+    height: 42,
+    borderRadius: 10,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginTop: 14,
+  },
+  gotItBtnText: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#FFFFFF',
+  },
+  highlightedBtn: {
+    shadowColor: palette.accent,
     shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.4,
+    shadowOpacity: 0.5,
     shadowRadius: 8,
     elevation: 6,
   },
-  nodeCount: {
-    color: '#FFF',
+  highlightedShareBtn: {
+    borderColor: palette.accent,
+    borderWidth: 2,
+  },
+  sampleBadge: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 6,
+    marginBottom: 10,
+  },
+  sampleBadgeText: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+});
+
+// ─── Invite modal styles ────────────────────────────────────
+
+const inv = StyleSheet.create({
+  overlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 32,
+  },
+  modal: {
+    width: '100%',
+    borderRadius: 16,
+    padding: 24,
+  },
+  modalTitle: {
+    fontSize: 20,
+    fontWeight: '700',
+    marginBottom: 6,
+    letterSpacing: -0.3,
+  },
+  modalSubtitle: {
+    fontSize: 15,
+    lineHeight: 22,
+    marginBottom: 20,
+  },
+  tabRow: {
+    flexDirection: 'row',
+    borderRadius: 10,
+    borderWidth: 1,
+    overflow: 'hidden',
+    marginBottom: 16,
+    marginTop: 10,
+  },
+  tab: {
+    flex: 1,
+    paddingVertical: 8,
+    alignItems: 'center',
+  },
+  tabText: {
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  phoneInput: {
+    height: 50,
+    borderRadius: 10,
+    borderWidth: 1,
+    paddingHorizontal: 16,
+    fontSize: 18,
+    letterSpacing: 0.5,
+    marginBottom: 16,
+  },
+  friendList: {
+    maxHeight: 240,
+    marginBottom: 16,
+  },
+  friendRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  friendAvatar: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+  },
+  friendAvatarText: {
+    color: '#fff',
     fontSize: 16,
     fontWeight: '700',
   },
-  nodeLabelContainer: {
-    position: 'absolute',
-    bottom: -24,
-    left: -20,
-    right: -20,
-    alignItems: 'center',
+  friendName: {
+    flex: 1,
+    fontSize: 16,
   },
-  nodeLabel: {
-    fontSize: 13,
-    fontWeight: '600',
-    textAlign: 'center',
-  },
-  forkedBadge: {
-    fontSize: 9,
-    fontWeight: '600',
-    color: 'rgba(162, 155, 254, 0.7)',
-    marginTop: 1,
-  },
-  // Edge dot styles
-  edgeDot: {
-    width: 20,
-    height: 20,
+  sendBtn: {
+    height: 46,
     borderRadius: 10,
-    backgroundColor: 'rgba(108, 92, 231, 0.6)',
     justifyContent: 'center',
     alignItems: 'center',
-    alignSelf: 'center',
-    marginTop: 2,
-    borderWidth: 1.5,
-    borderColor: 'rgba(108, 92, 231, 0.8)',
+    marginBottom: 8,
   },
-  edgeDotCount: {
-    color: '#FFF',
-    fontSize: 9,
-    fontWeight: '700',
+  sendBtnText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#FFFFFF',
+  },
+  cancelBtn: {
+    height: 42,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  cancelBtnText: {
+    fontSize: 15,
+  },
+});
+
+// ─── Filter/sort bar styles ─────────────────────────────────
+
+const fsb = StyleSheet.create({
+  row: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  group: {
+    flexDirection: 'row',
+    gap: 6,
+  },
+  chip: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 16,
+    borderWidth: 1,
+  },
+  chipText: {
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  unreadDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: palette.accent,
+  },
+});
+
+// ─── Rating modal styles ────────────────────────────────────
+
+const rat = StyleSheet.create({
+  starRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 8,
+    marginTop: 16,
+  },
+  starBtn: {
+    padding: 6,
   },
 });

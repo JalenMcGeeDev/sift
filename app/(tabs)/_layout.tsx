@@ -1,77 +1,116 @@
-import { Tabs } from 'expo-router';
+import { Tabs, router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import React from 'react';
+import React, { useCallback } from 'react';
+import { Image, StyleSheet, Text, View } from 'react-native';
 
+import { InAppToast, useInAppToast } from '@/components/InAppToast';
 import { useClientOnlyValue } from '@/components/useClientOnlyValue';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
+import { useFindSharedRealtime } from '@/lib/hooks/useFindSharedRealtime';
+import { useFriendshipRealtime } from '@/lib/queries/friends';
 
 export default function TabLayout() {
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme];
+  const toast = useInAppToast();
+
+  const onFriendRequest = useCallback((friendName: string) => {
+    toast.show({
+      title: 'Friend Request 👋',
+      message: `${friendName} wants to be friends!`,
+      icon: '👋',
+      onPress: () => router.push('/(tabs)/profile'),
+    });
+  }, [toast.show]);
+
+  const onNewFriend = useCallback((friendName: string) => {
+    toast.show({
+      title: 'New Friend 🎉',
+      message: `${friendName} is now your friend on Finds!`,
+      icon: '🎉',
+    });
+  }, [toast.show]);
+
+  const onFindShared = useCallback((sharerName: string, findTitle: string, findId: string) => {
+    toast.show({
+      title: `${sharerName} shared a find`,
+      message: findTitle,
+      icon: '📖',
+      onPress: () => router.push(`/find/${findId}`),
+    });
+  }, [toast.show]);
+
+  useFriendshipRealtime({ onNewFriend, onFriendRequest });
+  useFindSharedRealtime(onFindShared);
 
   return (
+    <>
     <Tabs
       screenOptions={{
         tabBarActiveTintColor: colors.tint,
         tabBarInactiveTintColor: colors.tabIconDefault,
         tabBarStyle: {
-          backgroundColor: colors.bgSecondary,
+          backgroundColor: colors.bgPrimary,
           borderTopColor: colors.border,
+          borderTopWidth: 0.5,
+          elevation: 0,
+        },
+        tabBarLabelStyle: {
+          fontSize: 11,
+          fontWeight: '500',
         },
         headerStyle: {
           backgroundColor: colors.bgPrimary,
+          elevation: 0,
+          shadowOpacity: 0,
+          borderBottomWidth: 0.5,
+          borderBottomColor: colors.border,
         },
         headerTintColor: colors.textPrimary,
+        headerTitleStyle: {
+          fontWeight: '600',
+          fontSize: 17,
+        },
+        headerTitle: '',
+        headerLeft: () => (
+          <View style={logoStyles.container}>
+            <Image source={require('@/assets/images/logo.png')} style={logoStyles.icon} />
+            <Text style={[logoStyles.text, { color: colors.textPrimary }]}>Finds</Text>
+          </View>
+        ),
         headerShown: useClientOnlyValue(false, true),
       }}>
       <Tabs.Screen
         name="index"
         options={{
-          title: 'Graph',
+          title: 'You',
           tabBarIcon: ({ color }) => (
             <SymbolView
               name={{
-                ios: 'circle.grid.cross',
-                android: 'hub',
-                web: 'hub',
+                ios: 'person.2',
+                android: 'group',
+                web: 'group',
               }}
               tintColor={color}
-              size={24}
+              size={22}
             />
           ),
         }}
       />
       <Tabs.Screen
-        name="review"
+        name="strangers"
         options={{
-          title: 'Review',
+          title: 'Groups',
           tabBarIcon: ({ color }) => (
             <SymbolView
               name={{
-                ios: 'rectangle.stack',
-                android: 'view_carousel',
-                web: 'view_carousel',
+                ios: 'globe',
+                android: 'public',
+                web: 'public',
               }}
               tintColor={color}
-              size={24}
-            />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="discover"
-        options={{
-          title: 'Discover',
-          tabBarIcon: ({ color }) => (
-            <SymbolView
-              name={{
-                ios: 'sparkle.magnifyingglass',
-                android: 'explore',
-                web: 'explore',
-              }}
-              tintColor={color}
-              size={24}
+              size={22}
             />
           ),
         }}
@@ -88,11 +127,38 @@ export default function TabLayout() {
                 web: 'account_circle',
               }}
               tintColor={color}
-              size={24}
+              size={22}
             />
           ),
         }}
       />
+      <Tabs.Screen
+        name="chat"
+        options={{
+          href: null,
+        }}
+      />
     </Tabs>
+    <InAppToast config={toast.current} onDismiss={toast.dismiss} />
+    </>
   );
 }
+
+const logoStyles = StyleSheet.create({
+  container: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginLeft: 12,
+    gap: 10,
+  },
+  icon: {
+    width: 26,
+    height: 26,
+    borderRadius: 6,
+  },
+  text: {
+    fontSize: 20,
+    fontWeight: '700',
+    letterSpacing: -0.5,
+  },
+});

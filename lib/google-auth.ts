@@ -10,7 +10,7 @@ WebBrowser.maybeCompleteAuthSession();
  */
 export async function signInWithGoogle(): Promise<void> {
   const redirectUri = AuthSession.makeRedirectUri({
-    scheme: 'sift',
+    scheme: 'find',
     path: 'auth/callback',
   });
 

@@ -2,11 +2,14 @@ import { AvatarDisplay } from '@/components/AvatarPicker';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors, { palette } from '@/constants/Colors';
 import { useAuth } from '@/lib/auth';
-import { usePastSessions, useTodayFind, useTodayGroup } from '@/lib/queries/finds';
+import { useGroupMessageCounts, usePastSessions, useRateFind, useTodayFind, useTodayGroup, useUserRatings } from '@/lib/queries/finds';
 import type { PastGroupSession } from '@/lib/types';
 import { CATEGORY_META, CONTENT_TYPES } from '@/lib/types';
+import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
+import { useCallback, useState } from 'react';
 import {
+    Modal,
     Pressable,
     ScrollView,
     StyleSheet,
@@ -27,6 +30,28 @@ export default function TodayScreen() {
   const { data: find, isLoading: findLoading, isError: findError } = useTodayFind();
   const { data: group } = useTodayGroup();
   const { data: pastSessions } = usePastSessions();
+  const { data: ratingsMap } = useUserRatings();
+  const { data: msgCountsMap } = useGroupMessageCounts();
+  const rateFind = useRateFind();
+
+  const ratings = ratingsMap ?? new Map<string, number>();
+  const messageCounts = msgCountsMap ?? new Map<string, number>();
+
+  // Star rating modal state
+  const [ratingModalFindId, setRatingModalFindId] = useState<string | null>(null);
+  const [ratingModalValue, setRatingModalValue] = useState(0);
+
+  const openRatingModal = useCallback((findId: string) => {
+    setRatingModalValue(ratings.get(findId) ?? 0);
+    setRatingModalFindId(findId);
+  }, [ratings]);
+
+  const submitRating = useCallback(async (stars: number) => {
+    if (!ratingModalFindId) return;
+    setRatingModalValue(stars);
+    await rateFind(ratingModalFindId, stars);
+    setRatingModalFindId(null);
+  }, [ratingModalFindId, rateFind]);
 
   const today = new Date().toLocaleDateString('en-US', {
     weekday: 'long',
@@ -116,6 +141,22 @@ export default function TodayScreen() {
             <Text style={[styles.categoryLabel, { color: colors.textSecondary }]}>{CATEGORY_META[find.category].label}</Text>
           </View>
         </View>
+        <View style={styles.actionsRow}>
+          <Pressable
+            style={[styles.actionBtn, { borderColor: colors.border }]}
+            onPress={(e) => { e.stopPropagation?.(); openRatingModal(find.id); }}
+          >
+            <Ionicons name={ratings.get(find.id) != null ? 'star' : 'star-outline'} size={14} color={ratings.get(find.id) != null ? palette.accent : colors.textTertiary} />
+            {ratings.get(find.id) != null && <Text style={[styles.actionBtnText, { color: colors.textSecondary }]}>{ratings.get(find.id)}</Text>}
+          </Pressable>
+          <Pressable
+            style={[styles.actionBtn, { borderColor: colors.border }]}
+            onPress={(e) => { e.stopPropagation?.(); router.push(`/find/${find.id}?mode=groups${group ? `&groupId=${group.id}` : ''}&view=discuss` as any); }}
+          >
+            <Ionicons name="chatbubble-outline" size={14} color={colors.textTertiary} />
+            <Text style={[styles.actionBtnText, { color: colors.textSecondary }]}>{group ? messageCounts.get(group.id) ?? 0 : 0}</Text>
+          </Pressable>
+        </View>
       </Pressable>
       ) : null}
 
@@ -124,18 +165,38 @@ export default function TodayScreen() {
         <View style={styles.historySection}>
           <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Past finds</Text>
           {pastSessions!.map((session) => (
-            <GroupSessionCard key={session.id} session={session} colors={colors} currentUserId={user?.id} />
+            <GroupSessionCard key={session.id} session={session} colors={colors} currentUserId={user?.id} rating={ratings.get(session.find.id)} responseCount={messageCounts.get(session.group.id) ?? 0} onRateTap={openRatingModal} />
           ))}
         </View>
       )}
     </ScrollView>
+
+    {/* Star Rating Modal */}
+    <Modal visible={ratingModalFindId != null} transparent animationType="fade" onRequestClose={() => setRatingModalFindId(null)}>
+      <Pressable style={rat.overlay} onPress={() => setRatingModalFindId(null)}>
+        <View style={[rat.sheet, { backgroundColor: colors.bgSecondary }]}>
+          <Text style={[rat.title, { color: colors.textPrimary }]}>Rate this find</Text>
+          <View style={rat.stars}>
+            {[1, 2, 3, 4, 5].map((star) => (
+              <Pressable key={star} onPress={() => submitRating(star)} style={rat.starBtn}>
+                <Ionicons
+                  name={star <= ratingModalValue ? 'star' : 'star-outline'}
+                  size={32}
+                  color={star <= ratingModalValue ? palette.accent : colors.textTertiary}
+                />
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      </Pressable>
+    </Modal>
     </>
   );
 }
 
 // ─── Group session history card ─────────────────────────────
 
-function GroupSessionCard({ session, colors, currentUserId }: { session: PastGroupSession; colors: any; currentUserId?: string }) {
+function GroupSessionCard({ session, colors, currentUserId, rating, responseCount, onRateTap }: { session: PastGroupSession; colors: any; currentUserId?: string; rating?: number; responseCount: number; onRateTap: (findId: string) => void }) {
   const typeInfo = CONTENT_TYPES[session.find.content_type];
   const dateStr = new Date(session.date).toLocaleDateString('en-US', {
     month: 'short',
@@ -190,6 +251,22 @@ function GroupSessionCard({ session, colors, currentUserId }: { session: PastGro
           <Text style={styles.categoryEmoji}>{CATEGORY_META[session.find.category].emoji}</Text>
           <Text style={[styles.categoryLabel, { color: colors.textSecondary }]}>{CATEGORY_META[session.find.category].label}</Text>
         </View>
+      </View>
+      <View style={styles.actionsRow}>
+        <Pressable
+          style={[styles.actionBtn, { borderColor: colors.border }]}
+          onPress={(e) => { e.stopPropagation?.(); onRateTap(session.find.id); }}
+        >
+          <Ionicons name={rating != null ? 'star' : 'star-outline'} size={14} color={rating != null ? palette.accent : colors.textTertiary} />
+          {rating != null && <Text style={[styles.actionBtnText, { color: colors.textSecondary }]}>{rating}</Text>}
+        </Pressable>
+        <Pressable
+          style={[styles.actionBtn, { borderColor: colors.border }]}
+          onPress={(e) => { e.stopPropagation?.(); router.push(`/find/${session.find.id}?mode=groups&groupId=${session.group.id}&view=discuss` as any); }}
+        >
+          <Ionicons name="chatbubble-outline" size={14} color={colors.textTertiary} />
+          <Text style={[styles.actionBtnText, { color: colors.textSecondary }]}>{responseCount}</Text>
+        </Pressable>
       </View>
     </Pressable>
   );
@@ -337,6 +414,54 @@ const styles = StyleSheet.create({
   },
   sessionDate: {
     fontSize: 13,
+  },
+  actionsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 14,
+    paddingTop: 0,
+    paddingBottom: 10,
+  },
+  actionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    borderWidth: 1,
+    borderRadius: 16,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  actionBtnText: {
+    fontSize: 13,
+    fontWeight: '500',
+  },
+});
+
+const rat = StyleSheet.create({
+  overlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  sheet: {
+    borderRadius: 16,
+    padding: 24,
+    alignItems: 'center',
+    width: 280,
+  },
+  title: {
+    fontSize: 17,
+    fontWeight: '600',
+    marginBottom: 16,
+  },
+  stars: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  starBtn: {
+    padding: 4,
   },
 });
 

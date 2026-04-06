@@ -521,3 +521,90 @@ export function usePersonalMessageCounts() {
     enabled: isDemoMode() || !!user,
   });
 }
+
+// ─── Group (find_groups) message counts ─────────────────────
+
+export function useGroupMessageCounts() {
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
+  const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
+
+  const queryKey = ['group-message-counts'];
+
+  useEffect(() => {
+    if (isDemoMode() || !user) return;
+
+    const channel = supabase
+      .channel('group-msg-counts')
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'group_messages' },
+        (payload) => {
+          const groupId = (payload.new as any).group_id as string;
+          queryClient.setQueryData<Map<string, number>>(queryKey, (prev) => {
+            if (!prev) return prev;
+            const next = new Map(prev);
+            next.set(groupId, (next.get(groupId) ?? 0) + 1);
+            return next;
+          });
+        },
+      )
+      .on(
+        'postgres_changes',
+        { event: 'DELETE', schema: 'public', table: 'group_messages' },
+        (payload) => {
+          const groupId = (payload.old as any).group_id as string;
+          if (!groupId) return;
+          queryClient.setQueryData<Map<string, number>>(queryKey, (prev) => {
+            if (!prev) return prev;
+            const next = new Map(prev);
+            const current = next.get(groupId) ?? 0;
+            if (current > 0) next.set(groupId, current - 1);
+            return next;
+          });
+        },
+      )
+      .subscribe();
+
+    channelRef.current = channel;
+
+    return () => {
+      if (channelRef.current) {
+        supabase.removeChannel(channelRef.current);
+        channelRef.current = null;
+      }
+    };
+  }, [user?.id]);
+
+  return useQuery({
+    queryKey,
+    queryFn: async (): Promise<Map<string, number>> => {
+      if (isDemoMode()) return new Map();
+      if (!user) return new Map();
+
+      const { data: memberships, error: memErr } = await supabase
+        .from('find_group_members')
+        .select('group_id')
+        .eq('user_id', user.id);
+
+      if (memErr) throw memErr;
+      if (!memberships?.length) return new Map();
+
+      const groupIds = memberships.map((m: { group_id: string }) => m.group_id);
+
+      const { data, error } = await supabase
+        .from('group_messages')
+        .select('group_id')
+        .in('group_id', groupIds);
+
+      if (error) throw error;
+
+      const counts = new Map<string, number>();
+      (data ?? []).forEach((m: { group_id: string }) => {
+        counts.set(m.group_id, (counts.get(m.group_id) ?? 0) + 1);
+      });
+      return counts;
+    },
+    enabled: isDemoMode() || !!user,
+  });
+}

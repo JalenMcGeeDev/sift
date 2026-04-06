@@ -2,7 +2,6 @@ import { AvatarDisplay } from '@/components/AvatarPicker';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors, { palette } from '@/constants/Colors';
 import { useAuth } from '@/lib/auth';
-import { formatDisplayName } from '@/lib/format-name';
 import { usePastSessions, useTodayFind, useTodayGroup } from '@/lib/queries/finds';
 import type { PastGroupSession } from '@/lib/types';
 import { CATEGORY_META, CONTENT_TYPES } from '@/lib/types';
@@ -15,13 +14,10 @@ import {
     View,
 } from 'react-native';
 
-function timeRemaining(closesAt: string): string {
-  const ms = new Date(closesAt).getTime() - Date.now();
-  if (ms <= 0) return 'Closed';
-  const hrs = Math.floor(ms / 3600000);
-  const mins = Math.floor((ms % 3600000) / 60000);
-  if (hrs > 0) return `${hrs}h ${mins}m remaining`;
-  return `${mins}m remaining`;
+function buildGroupLabel(members: { id: string; first_name: string }[], currentUserId?: string): string {
+  const names = members.map((m) => (m.id === currentUserId ? 'You' : m.first_name));
+  if (names.length <= 2) return names.join(' & ');
+  return names.slice(0, -1).join(', ') + ' & ' + names[names.length - 1];
 }
 
 export default function TodayScreen() {
@@ -60,7 +56,6 @@ export default function TodayScreen() {
   }
 
   const typeInfo = find ? CONTENT_TYPES[find.content_type] : null;
-  const otherMembers = group?.members.filter((m) => m.id !== user?.id) ?? [];
 
   return (
     <>
@@ -73,78 +68,63 @@ export default function TodayScreen() {
 
       {/* Today's Find Card */}
       {find && typeInfo ? (
-      <View style={[styles.findCard, { backgroundColor: colors.bgSecondary, borderColor: colors.border }]}>
-        {/* Type + Source */}
-        <View style={styles.findMeta}>
-          <View style={[styles.typeBadge, { backgroundColor: palette[typeInfo.color] + '15' }]}>
-            <Text style={[styles.typeIcon, { color: palette[typeInfo.color] }]}>{typeInfo.icon}</Text>
-            <Text style={[styles.typeLabel, { color: palette[typeInfo.color] }]}>{typeInfo.label}</Text>
+      <Pressable
+        style={[styles.findCard, { backgroundColor: colors.bgSecondary, borderColor: colors.border, borderLeftColor: palette.accent, borderLeftWidth: 3 }]}
+        onPress={() => router.push(`/find/${find.id}?mode=groups${group ? `&groupId=${group.id}` : ''}` as any)}
+      >
+        <View style={styles.cardBody}>
+          <View style={styles.findMeta}>
+            <View style={[styles.typeBadge, { backgroundColor: palette[typeInfo.color] + '15' }]}>
+              <Text style={[styles.typeIcon, { color: palette[typeInfo.color] }]}>{typeInfo.icon}</Text>
+              <Text style={[styles.typeLabel, { color: palette[typeInfo.color] }]}>{typeInfo.label}</Text>
+            </View>
+            <Text style={[styles.sourceName, { color: colors.textTertiary }]} numberOfLines={1}>{find.source_name}</Text>
+            <View style={styles.todayPill}>
+              <Text style={styles.todayPillText}>Today's find</Text>
+            </View>
           </View>
-          <Text style={[styles.sourceName, { color: colors.textTertiary }]}>{find.source_name}</Text>
+          <Text style={[styles.findTitle, { color: colors.textPrimary }]}>{find.title}</Text>
         </View>
-
-        {/* Title */}
-        <Text style={[styles.findTitle, { color: colors.textPrimary }]}>{find.title}</Text>
-
-        {/* Read button */}
-        <Pressable
-          style={[styles.readButton, { backgroundColor: palette.accent }]}
-          onPress={() => router.push(`/find/${find.id}?mode=groups` as any)}
-        >
-          <Text style={styles.readButtonText}>
-            {find.content_type === 'video' ? 'Watch' : find.content_type === 'podcast' ? 'Listen' : 'Read'}
-          </Text>
-        </Pressable>
-
-        {/* Group info */}
-        {group && (
-          <View style={styles.groupSection}>
-            {/* Avatars row */}
-            <View style={styles.groupInfoRow}>
+        <View style={styles.cardFooter}>
+          {group && (
+            <View style={styles.footerParticipants}>
               <View style={styles.avatarStack}>
-                {otherMembers.map((member, i) => (
+                {group.members.map((member, i) => (
                   <View
                     key={member.id}
                     style={[
                       styles.stackedAvatarWrap,
-                      { marginLeft: i > 0 ? -10 : 0 },
+                      { marginLeft: i > 0 ? -8 : 0, zIndex: group.members.length - i },
                     ]}
                   >
                     <AvatarDisplay
                       avatarUrl={member.avatar_url}
-                      name={member.first_name}
-                      size={36}
-                      fallbackBg={i === 0 ? '#5B7FD4' : '#3B9B6D'}
+                      name={member.id === user?.id ? 'You' : member.first_name}
+                      size={24}
+                      fallbackBg={member.id === user?.id ? palette.accent : i === 0 ? '#5B7FD4' : '#3B9B6D'}
                     />
                   </View>
                 ))}
               </View>
-              <View style={styles.groupDetails}>
-                <Text style={[styles.groupMemberNames, { color: colors.textPrimary }]}>
-                  {['You', ...otherMembers.map((m) => formatDisplayName(m.first_name, m.last_name))].join(otherMembers.length > 1 ? ', ' : ' & ').replace(/, ([^,]+)$/, ', & $1')}
-                </Text>
-                <Text style={[styles.groupMeta, { color: colors.textTertiary }]}>
-                  {timeRemaining(group.closes_at)}
-                </Text>
-              </View>
+              <Text style={[styles.participantNames, { color: colors.textSecondary }]} numberOfLines={1}>
+                {buildGroupLabel(group.members, user?.id)}
+              </Text>
             </View>
-          </View>
-        )}
-        <View style={styles.sessionFooter}>
-          <View style={[styles.categoryBadge, { backgroundColor: colors.textTertiary + '12', marginLeft: 'auto' }]}>
+          )}
+          <View style={[styles.categoryBadge, { backgroundColor: colors.textTertiary + '12' }]}>
             <Text style={styles.categoryEmoji}>{CATEGORY_META[find.category].emoji}</Text>
             <Text style={[styles.categoryLabel, { color: colors.textSecondary }]}>{CATEGORY_META[find.category].label}</Text>
           </View>
         </View>
-      </View>
+      </Pressable>
       ) : null}
 
-      {/* Past Stranger Sessions */}
+      {/* Past Group Sessions */}
       {(pastSessions?.length ?? 0) > 0 && (
         <View style={styles.historySection}>
           <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Past finds</Text>
           {pastSessions!.map((session) => (
-            <GroupSessionCard key={session.id} session={session} colors={colors} />
+            <GroupSessionCard key={session.id} session={session} colors={colors} currentUserId={user?.id} />
           ))}
         </View>
       )}
@@ -153,41 +133,60 @@ export default function TodayScreen() {
   );
 }
 
-// ─── Group session history card ──────────────────────────────
+// ─── Group session history card ─────────────────────────────
 
-function GroupSessionCard({ session, colors }: { session: PastGroupSession; colors: any }) {
+function GroupSessionCard({ session, colors, currentUserId }: { session: PastGroupSession; colors: any; currentUserId?: string }) {
   const typeInfo = CONTENT_TYPES[session.find.content_type];
   const dateStr = new Date(session.date).toLocaleDateString('en-US', {
     month: 'short',
     day: 'numeric',
   });
-  const memberNames = session.group.members
-    .filter((m) => m.first_name !== 'Jalen')
-    .map((m) => formatDisplayName(m.first_name, m.last_name))
-    .join(', ');
 
   return (
     <Pressable
-      style={[styles.sessionCard, { backgroundColor: colors.bgSecondary, borderColor: colors.border }]}
+      style={[styles.findCard, { backgroundColor: colors.bgSecondary, borderColor: colors.border }]}
       onPress={() => router.push(`/find/${session.find.id}?mode=groups&groupId=${session.group.id}` as any)}
     >
-      <View style={styles.sessionMeta}>
-        <View style={[styles.sessionTypeBadge, { backgroundColor: palette[typeInfo.color] + '15' }]}>
-          <Text style={[styles.sessionTypeIcon, { color: palette[typeInfo.color] }]}>{typeInfo.icon}</Text>
+      <View style={styles.cardBody}>
+        <View style={styles.findMeta}>
+          <View style={[styles.typeBadge, { backgroundColor: palette[typeInfo.color] + '15' }]}>
+            <Text style={[styles.typeIcon, { color: palette[typeInfo.color] }]}>{typeInfo.icon}</Text>
+            <Text style={[styles.typeLabel, { color: palette[typeInfo.color] }]}>{typeInfo.label}</Text>
+          </View>
+          <Text style={[styles.sourceName, { color: colors.textTertiary }]} numberOfLines={1}>{session.find.source_name}</Text>
+          <Text style={[styles.sessionDate, { color: colors.textTertiary, marginLeft: 'auto' }]}>{dateStr}</Text>
         </View>
-        <Text style={[styles.sessionDate, { color: colors.textTertiary }]}>{dateStr}</Text>
-      </View>
-      <Text style={[styles.sessionTitle, { color: colors.textPrimary }]} numberOfLines={2}>
-        {session.find.title}
-      </Text>
-      <Text style={[styles.sessionSource, { color: colors.textTertiary }]}>{session.find.source_name}</Text>
-      {memberNames ? (
-        <Text style={[styles.sessionMembers, { color: colors.textSecondary }]}>
-          with {memberNames} · {session.responded_prompts} prompts
+        <Text style={[styles.findTitle, { color: colors.textPrimary }]} numberOfLines={2}>
+          {session.find.title}
         </Text>
-      ) : null}
-      <View style={styles.sessionFooter}>
-        <View style={[styles.categoryBadge, { backgroundColor: colors.textTertiary + '12', marginLeft: 'auto' }]}>
+      </View>
+      <View style={styles.cardFooter}>
+        {session.group.members.length > 0 && (
+          <View style={styles.footerParticipants}>
+            <View style={styles.avatarStack}>
+              {session.group.members.map((member, i) => (
+                <View
+                  key={member.id ?? i}
+                  style={[
+                    styles.stackedAvatarWrap,
+                    { marginLeft: i > 0 ? -8 : 0, zIndex: session.group.members.length - i },
+                  ]}
+                >
+                  <AvatarDisplay
+                    avatarUrl={member.avatar_url}
+                    name={member.id === currentUserId ? 'You' : member.first_name}
+                    size={24}
+                    fallbackBg={member.id === currentUserId ? palette.accent : i === 0 ? '#5B7FD4' : '#3B9B6D'}
+                  />
+                </View>
+              ))}
+            </View>
+            <Text style={[styles.participantNames, { color: colors.textSecondary }]} numberOfLines={1}>
+              {buildGroupLabel(session.group.members, currentUserId)}
+            </Text>
+          </View>
+        )}
+        <View style={[styles.categoryBadge, { backgroundColor: colors.textTertiary + '12' }]}>
           <Text style={styles.categoryEmoji}>{CATEGORY_META[session.find.category].emoji}</Text>
           <Text style={[styles.categoryLabel, { color: colors.textSecondary }]}>{CATEGORY_META[session.find.category].label}</Text>
         </View>
@@ -233,14 +232,17 @@ const styles = StyleSheet.create({
   findCard: {
     borderRadius: 12,
     borderWidth: 1,
-    padding: 20,
-    marginBottom: 16,
+    overflow: 'hidden',
+    marginBottom: 12,
+  },
+  cardBody: {
+    padding: 14,
   },
   findMeta: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 14,
+    gap: 8,
+    marginBottom: 10,
   },
   typeBadge: {
     flexDirection: 'row',
@@ -260,6 +262,21 @@ const styles = StyleSheet.create({
   sourceName: {
     fontSize: 13,
   },
+  todayPill: {
+    marginLeft: 'auto',
+    backgroundColor: 'transparent',
+    borderWidth: 1.5,
+    borderColor: palette.accent,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: 10,
+  },
+  todayPillText: {
+    color: palette.accent,
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.2,
+  },
   categoryBadge: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -276,31 +293,29 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   findTitle: {
-    fontSize: 22,
+    fontSize: 17,
     fontWeight: '600',
-    lineHeight: 30,
-    marginBottom: 20,
-    letterSpacing: -0.3,
+    lineHeight: 23,
+    marginBottom: 0,
+    letterSpacing: -0.2,
   },
-  readButton: {
-    height: 46,
-    borderRadius: 10,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  readButtonText: {
-    fontSize: 16,
-    fontWeight: '500',
-    color: '#FFFFFF',
-  },
-  groupSection: {
-    marginTop: 16,
-  },
-  groupInfoRow: {
+  cardFooter: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 12,
-    gap: 12,
+    justifyContent: 'space-between',
+    paddingHorizontal: 14,
+    paddingTop: 0,
+    paddingBottom: 10,
+  },
+  footerParticipants: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flex: 1,
+  },
+  participantNames: {
+    fontSize: 13,
+    fontWeight: '500',
   },
   avatarStack: {
     flexDirection: 'row',
@@ -311,42 +326,6 @@ const styles = StyleSheet.create({
     borderColor: '#FFFFFF',
     overflow: 'hidden',
   },
-  stackedAvatar: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 2,
-    borderColor: '#FFFFFF',
-  },
-  stackedAvatarText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#FFFFFF',
-  },
-  groupDetails: {
-    flex: 1,
-  },
-  groupMemberNames: {
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  groupMeta: {
-    fontSize: 13,
-    marginTop: 2,
-  },
-  chatButton: {
-    height: 42,
-    borderRadius: 10,
-    borderWidth: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  chatButtonText: {
-    fontSize: 15,
-    fontWeight: '500',
-  },
   historySection: {
     marginTop: 8,
   },
@@ -356,50 +335,8 @@ const styles = StyleSheet.create({
     marginBottom: 12,
     letterSpacing: -0.2,
   },
-  sessionCard: {
-    borderRadius: 12,
-    borderWidth: 1,
-    padding: 16,
-    marginBottom: 12,
-  },
-  sessionMeta: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginBottom: 8,
-  },
-  sessionTypeBadge: {
-    width: 24,
-    height: 24,
-    borderRadius: 6,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  sessionTypeIcon: {
-    fontSize: 11,
-  },
   sessionDate: {
     fontSize: 13,
-  },
-  sessionTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    lineHeight: 22,
-    marginBottom: 4,
-    letterSpacing: -0.2,
-  },
-  sessionSource: {
-    fontSize: 13,
-    marginBottom: 4,
-  },
-  sessionMembers: {
-    fontSize: 13,
-    fontStyle: 'italic',
-  },
-  sessionFooter: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    marginTop: 8,
   },
 });
 

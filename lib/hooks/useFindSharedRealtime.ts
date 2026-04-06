@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 
 /**
- * Subscribe to real-time INSERT events on friend_group_members
+ * Subscribe to real-time INSERT events on personal_group_members
  * where user_id matches the current user. When someone shares a find,
  * they insert a group member row — we detect that, look up the find
  * title and sharer name, then fire the callback.
@@ -27,7 +27,7 @@ export function useFindSharedRealtime(
         {
           event: 'INSERT',
           schema: 'public',
-          table: 'friend_group_members',
+          table: 'personal_group_members',
           filter: `user_id=eq.${user.id}`,
         },
         async (payload) => {
@@ -42,14 +42,14 @@ export function useFindSharedRealtime(
 
           // Invalidate relevant queries
           queryClient.invalidateQueries({ queryKey: ['shared-with-you'] });
-          queryClient.invalidateQueries({ queryKey: ['today-friend-finds'] });
-          queryClient.invalidateQueries({ queryKey: ['friend-groups'] });
+          queryClient.invalidateQueries({ queryKey: ['today-personal-finds'] });
+          queryClient.invalidateQueries({ queryKey: ['personal-groups'] });
 
           if (!onFindShared) return;
 
           // Look up the group to get the find_id
           const { data: group } = await supabase
-            .from('friend_groups')
+            .from('personal_groups')
             .select('find_id, creator_id')
             .eq('id', row.group_id)
             .single();

@@ -4,7 +4,7 @@ import { useFonts } from 'expo-font';
 import * as Notifications from 'expo-notifications';
 import { Stack, router, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import 'react-native-reanimated';
 
@@ -31,9 +31,14 @@ const queryClient = new QueryClient({
   },
 });
 
+function navigateToFind(findId: string) {
+  router.push(`/find/${findId}` as any);
+}
+
 function usePushNotifications() {
   const { isAuthenticated, isLoading, user } = useAuth();
   const queryClient = useQueryClient();
+  const coldStartHandled = useRef(false);
 
   useEffect(() => {
     if (!isLoading && isAuthenticated && user) {
@@ -41,17 +46,31 @@ function usePushNotifications() {
     }
   }, [isLoading, isAuthenticated, user]);
 
+  // Handle cold-start: app was killed and user tapped a notification to open it
+  useEffect(() => {
+    if (!isAuthenticated || isLoading || coldStartHandled.current) return;
+    coldStartHandled.current = true;
+
+    Notifications.getLastNotificationResponseAsync().then((response) => {
+      if (!response) return;
+      const data = response.notification.request.content.data as Record<string, unknown> | undefined;
+      if (data?.type === 'daily_find' && typeof data.find_id === 'string') {
+        console.log('[PUSH] Cold-start navigate to find:', data.find_id);
+        navigateToFind(data.find_id);
+      }
+    });
+  }, [isAuthenticated, isLoading]);
+
   // Listen for incoming notifications and refresh relevant data
   useEffect(() => {
-    const subscription = Notifications.addNotificationReceivedListener((notification) => {
+    const receivedSub = Notifications.addNotificationReceivedListener((notification) => {
       const data = notification.request.content.data as Record<string, unknown> | undefined;
       const type = data?.type as string | undefined;
       console.log('[PUSH] Notification received:', type);
 
       if (type === 'find_shared') {
-        // Refresh shared finds — the timestamp-based unseen check will show the dot
         queryClient.invalidateQueries({ queryKey: ['shared-with-you'] });
-        queryClient.invalidateQueries({ queryKey: ['today-friend-finds'] });
+        queryClient.invalidateQueries({ queryKey: ['today-personal-finds'] });
       } else if (type === 'friend_request') {
         queryClient.invalidateQueries({ queryKey: ['pending-friend-requests'] });
       } else if (type === 'friend_accepted' || type === 'new_friend') {
@@ -59,7 +78,21 @@ function usePushNotifications() {
       }
     });
 
-    return () => subscription.remove();
+    // Handle taps when app is foregrounded or backgrounded
+    const responseSub = Notifications.addNotificationResponseReceivedListener((response) => {
+      const data = response.notification.request.content.data as Record<string, unknown> | undefined;
+      const type = data?.type as string | undefined;
+      console.log('[PUSH] Notification tapped:', type);
+
+      if (type === 'daily_find' && typeof data?.find_id === 'string') {
+        navigateToFind(data.find_id);
+      }
+    });
+
+    return () => {
+      receivedSub.remove();
+      responseSub.remove();
+    };
   }, [queryClient]);
 }
 

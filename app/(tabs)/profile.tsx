@@ -5,10 +5,11 @@ import Colors, { palette } from '@/constants/Colors';
 import { useAuth } from '@/lib/auth';
 import { demoFriendships, demoInterests, isDemoMode } from '@/lib/demo-data';
 import { formatDisplayName } from '@/lib/format-name';
-import { useAddFriendByPhone, useFriends, usePendingFriendRequests, useRespondToFriendRequest } from '@/lib/queries/friends';
+import { useAddFriendByPhone, useFriends, usePendingFriendRequests, useRemoveFriend, useRespondToFriendRequest, useSentFriendRequests } from '@/lib/queries/friends';
 import { supabase } from '@/lib/supabase';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useState } from 'react';
 import { Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
@@ -27,10 +28,13 @@ export default function ProfileScreen() {
   const colors = Colors[colorScheme];
   const { profile, signOut, user, updateProfile } = useAuth();
   const demo = isDemoMode();
+  const queryClient = useQueryClient();
   const { data: friends } = useFriends();
   const { data: pendingRequests } = usePendingFriendRequests();
+  const { data: sentRequests } = useSentFriendRequests();
   const addFriendMutation = useAddFriendByPhone();
   const respondMutation = useRespondToFriendRequest();
+  const removeFriendMutation = useRemoveFriend();
   const alert = useAppAlert();
   const [showAddFriend, setShowAddFriend] = useState(false);
   const [addFriendPhone, setAddFriendPhone] = useState('');
@@ -50,6 +54,7 @@ export default function ProfileScreen() {
 
   const userInterests = demoInterests.filter((i) => profile?.interests?.includes(i.id));
   const friendsList = demo ? demoFriendships : friends ?? [];
+  const sentList = demo ? [] : sentRequests ?? [];
 
   const handleAddFriend = async () => {
     const digits = addFriendPhone.replace(/[^\d]/g, '');
@@ -305,14 +310,14 @@ export default function ProfileScreen() {
             <Text style={styles.addFriendBtnText}>Add</Text>
           </Pressable>
         </View>
-        {friendsList.length > 0 ? (
+        {friendsList.length > 0 || sentList.length > 0 ? (
           <View style={styles.friendsList}>
             {friendsList.map((friendship, idx) => (
               <View
                 key={friendship.id}
                 style={[
                   styles.friendRow,
-                  idx < friendsList.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
+                  (idx < friendsList.length - 1 || sentList.length > 0) && { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
                 ]}
               >
                 <AvatarDisplay
@@ -325,6 +330,51 @@ export default function ProfileScreen() {
                 <Text style={[styles.friendName, { color: colors.textPrimary }]}>
                   {formatDisplayName(friendship.friend?.first_name ?? 'Friend', friendship.friend?.last_name)}
                 </Text>
+                <Pressable
+                  hitSlop={8}
+                  onPress={() => {
+                    const name = formatDisplayName(friendship.friend?.first_name ?? 'this friend', friendship.friend?.last_name);
+                    alert.show({
+                      title: 'Remove friend',
+                      message: `Remove ${name} from your friends?`,
+                      buttons: [
+                        { text: 'Cancel', style: 'cancel' },
+                        {
+                          text: 'Remove',
+                          style: 'destructive',
+                          onPress: () => {
+                            removeFriendMutation.mutate(friendship.friend_id);
+                          },
+                        },
+                      ],
+                    });
+                  }}
+                >
+                  <Ionicons name="person-remove-outline" size={18} color={colors.textTertiary} />
+                </Pressable>
+              </View>
+            ))}
+            {sentList.map((request, idx) => (
+              <View
+                key={request.id}
+                style={[
+                  styles.friendRow,
+                  idx < sentList.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
+                ]}
+              >
+                <AvatarDisplay
+                  avatarUrl={request.friend?.avatar_url}
+                  name={request.friend?.first_name ?? '?'}
+                  size={36}
+                  fallbackBg={colors.bgPrimary}
+                  fallbackColor={colors.textTertiary}
+                />
+                <Text style={[styles.friendName, { color: colors.textTertiary }]}>
+                  {formatDisplayName(request.friend?.first_name ?? 'Invited', request.friend?.last_name)}
+                </Text>
+                <View style={[styles.pendingBadge, { borderColor: colors.textTertiary }]}>
+                  <Text style={[styles.pendingBadgeText, { color: colors.textTertiary }]}>Pending</Text>
+                </View>
               </View>
             ))}
           </View>
@@ -339,7 +389,6 @@ export default function ProfileScreen() {
         )}
       </View>
 
-      {/* Account actions card */}
       <View style={[styles.card, { backgroundColor: colors.bgSecondary, borderColor: colors.border }]}>
         <Text style={[styles.cardTitle, { color: colors.textPrimary }]}>Account</Text>
         <Pressable
@@ -361,30 +410,45 @@ export default function ProfileScreen() {
                 {
                   text: 'Delete',
                   style: 'destructive',
-                  onPress: async () => {
-                    try {
-                      if (user) {
-                        const { data, error } = await supabase.functions.invoke('delete-account');
-                        if (error) {
-                          const ctx = (error as any).context;
-                          let body = '';
-                          try { body = ctx ? await ctx.text() : ''; } catch {}
-                          console.error('[DELETE] Edge function error:', error.message, 'body:', body);
-                          throw new Error(body || error.message);
-                        }
-                        console.log('[DELETE] Edge function result:', data);
+                  onPress: () => {
+                    (async () => {
+                      try {
+                        if (user) {
+                          console.log('[DELETE] Starting account deletion...');
+                          console.log('[DELETE] Invoking delete-account edge function...');
+                          const { data, error } = await supabase.functions.invoke('delete-account', {
+                            method: 'POST',
+                          });
+                          console.log('[DELETE] Edge function response:', { data, error: error?.message });
+                          if (error) {
+                            const ctx = (error as any).context;
+                            let body = '';
+                            try { body = ctx ? await ctx.text() : ''; } catch {}
+                            console.error('[DELETE] Edge function error:', error.message, 'body:', body);
+                            throw new Error(body || error.message);
+                          }
+                          // Also check for error in the response body (non-2xx may land in data)
+                          if (data?.error) {
+                            console.error('[DELETE] Edge function returned error:', data.error);
+                            throw new Error(data.error);
+                          }
+                          console.log('[DELETE] Account deleted successfully');
 
-                        const allKeys = await AsyncStorage.getAllKeys();
-                        const findKeys = allKeys.filter((k) => k.startsWith('@find/'));
-                        if (findKeys.length > 0) {
-                          await AsyncStorage.multiRemove(findKeys);
+                          queryClient.clear();
+
+                          const allKeys = await AsyncStorage.getAllKeys();
+                          const findKeys = allKeys.filter((k) => k.startsWith('@find/'));
+                          if (findKeys.length > 0) {
+                            await AsyncStorage.multiRemove(findKeys);
+                          }
                         }
+                        // signOut may fail since auth user is now deleted — that's OK
+                        await supabase.auth.signOut().catch(() => {});
+                      } catch (err: any) {
+                        console.error('[DELETE] Caught error:', err?.message ?? err);
+                        alert.show({ title: 'Error', message: err?.message || 'Could not delete account. Please try again.' });
                       }
-                      await supabase.auth.signOut();
-                    } catch (err: any) {
-                      console.error('[DELETE] Caught error:', err?.message ?? err);
-                      alert.show({ title: 'Error', message: err?.message || 'Could not delete account. Please try again.' });
-                    }
+                    })();
                   },
                 },
               ],
@@ -701,6 +765,16 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '500',
     flex: 1,
+  },
+  pendingBadge: {
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+  },
+  pendingBadgeText: {
+    fontSize: 11,
+    fontWeight: '500',
   },
   emptyFriends: {
     alignItems: 'center',

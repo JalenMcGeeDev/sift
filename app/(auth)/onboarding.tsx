@@ -124,8 +124,8 @@ export default function OnboardingScreen() {
 
       // Invalidate and wait for queries to refetch before navigating
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['today-friend-find'] }),
-        queryClient.invalidateQueries({ queryKey: ['today-friend-finds'] }),
+        queryClient.invalidateQueries({ queryKey: ['today-personal-find'] }),
+        queryClient.invalidateQueries({ queryKey: ['today-personal-finds'] }),
         queryClient.invalidateQueries({ queryKey: ['today-find'] }),
         queryClient.invalidateQueries({ queryKey: ['shared-with-you'] }),
       ]);

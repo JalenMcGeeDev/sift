@@ -1,7 +1,8 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { Tabs, router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import React, { useCallback } from 'react';
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { InAppToast, useInAppToast } from '@/components/InAppToast';
 import { useClientOnlyValue } from '@/components/useClientOnlyValue';
@@ -14,6 +15,7 @@ export default function TabLayout() {
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme];
   const toast = useInAppToast();
+  const queryClient = useQueryClient();
 
   const onFriendRequest = useCallback((friendName: string) => {
     toast.show({
@@ -74,10 +76,20 @@ export default function TabLayout() {
         },
         headerTitle: '',
         headerLeft: () => (
-          <View style={logoStyles.container}>
-            <Image source={require('@/assets/images/logo.png')} style={logoStyles.icon} />
-            <Text style={[logoStyles.text, { color: colors.textPrimary }]}>Finds</Text>
-          </View>
+          <Pressable
+            onPress={() => {
+              router.navigate('/(tabs)');
+              queryClient.invalidateQueries({ queryKey: ['today-personal-finds'] });
+              queryClient.invalidateQueries({ queryKey: ['shared-with-you'] });
+              queryClient.invalidateQueries({ queryKey: ['past-personal-sessions'] });
+            }}
+            style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+          >
+            <View style={logoStyles.container}>
+              <Image source={require('@/assets/images/logo.png')} style={logoStyles.icon} />
+              <Text style={[logoStyles.text, { color: colors.textPrimary }]}>Finds</Text>
+            </View>
+          </Pressable>
         ),
         headerShown: useClientOnlyValue(false, true),
       }}>
@@ -99,7 +111,7 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
-        name="strangers"
+        name="groups"
         options={{
           title: 'Groups',
           tabBarIcon: ({ color }) => (

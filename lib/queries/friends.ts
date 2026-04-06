@@ -1,10 +1,10 @@
 import { useAuth } from '@/lib/auth';
 import {
-    demoFriendChatMessages,
     demoFriendships,
-    demoPastFriendSessions,
-    demoTodayFriendFind,
-    demoTodayFriendGroup,
+    demoPastPersonalSessions,
+    demoPersonalMessages,
+    demoTodayPersonalFind,
+    demoTodayPersonalGroup,
     isDemoMode,
 } from '@/lib/demo-data';
 import { formatDisplayName } from '@/lib/format-name';
@@ -12,10 +12,10 @@ import { useRealtimeMessages } from '@/lib/hooks/useRealtimeMessages';
 import { supabase } from '@/lib/supabase';
 import type {
     Find,
-    FriendChatMessage,
-    FriendGroup,
-    FriendSession,
     Friendship,
+    PersonalGroup,
+    PersonalMessage,
+    PersonalSession,
     ReactionEmoji,
     ReactionSummary,
 } from '@/lib/types';
@@ -31,17 +31,17 @@ function startOfTodayISO() {
 
 // ─── Today's friend find ────────────────────────────────────
 
-export function useTodayFriendFind() {
+export function useTodayPersonalFind() {
   const { user } = useAuth();
 
   return useQuery({
-    queryKey: ['today-friend-find'],
+    queryKey: ['today-personal-find'],
     queryFn: async (): Promise<Find | null> => {
-      if (isDemoMode()) return demoTodayFriendFind;
+      if (isDemoMode()) return demoTodayPersonalFind;
       if (!user) return null;
 
       const { data, error } = await supabase
-        .from('friend_find_deliveries')
+        .from('personal_find_deliveries')
         .select(`
           delivered_at,
           find:finds (
@@ -78,17 +78,17 @@ export function useTodayFriendFind() {
 
 // ─── Today's friend finds (multiple) ───────────────────────
 
-export function useTodayFriendFinds() {
+export function useTodayPersonalFinds() {
   const { user } = useAuth();
 
   return useQuery({
-    queryKey: ['today-friend-finds'],
+    queryKey: ['today-personal-finds'],
     queryFn: async (): Promise<Find[]> => {
-      if (isDemoMode()) return [demoTodayFriendFind];
+      if (isDemoMode()) return [demoTodayPersonalFind];
       if (!user) return [];
 
       const { data, error } = await supabase
-        .from('friend_find_deliveries')
+        .from('personal_find_deliveries')
         .select(`
           delivered_at,
           find:finds (
@@ -127,18 +127,18 @@ export function useTodayFriendFinds() {
 
 // ─── Friend groups for a find ───────────────────────────────
 
-export function useFriendGroups(findId?: string) {
+export function usePersonalGroups(findId?: string) {
   const { user } = useAuth();
 
   return useQuery({
-    queryKey: ['friend-groups', findId],
-    queryFn: async (): Promise<FriendGroup[]> => {
-      if (isDemoMode()) return findId ? [demoTodayFriendGroup] : [demoTodayFriendGroup];
+    queryKey: ['personal-groups', findId],
+    queryFn: async (): Promise<PersonalGroup[]> => {
+      if (isDemoMode()) return findId ? [demoTodayPersonalGroup] : [demoTodayPersonalGroup];
       if (!user) return [];
 
       // Find friend groups the user belongs to
       const { data: memberships, error: memErr } = await supabase
-        .from('friend_group_members')
+        .from('personal_group_members')
         .select('group_id')
         .eq('user_id', user.id);
 
@@ -148,7 +148,7 @@ export function useFriendGroups(findId?: string) {
       const groupIds = memberships.map((m: { group_id: string }) => m.group_id);
 
       let query = supabase
-        .from('friend_groups')
+        .from('personal_groups')
         .select('*')
         .in('id', groupIds)
         .order('created_at', { ascending: false });
@@ -162,11 +162,11 @@ export function useFriendGroups(findId?: string) {
       if (!groups?.length) return [];
 
       // Populate members for each group
-      const result: FriendGroup[] = [];
+      const result: PersonalGroup[] = [];
       for (const group of groups) {
         const { data: members } = await supabase
-          .from('friend_group_members')
-          .select('user_id, invite_status, profile:profiles!friend_group_members_user_id_fkey(id, first_name, last_name, avatar_url)')
+          .from('personal_group_members')
+          .select('user_id, invite_status, profile:profiles!personal_group_members_user_id_fkey(id, first_name, last_name, avatar_url)')
           .eq('group_id', group.id);
 
         result.push({
@@ -202,7 +202,7 @@ export function useShareCounts() {
 
       // Get groups created by the current user
       const { data: groups, error: grpErr } = await supabase
-        .from('friend_groups')
+        .from('personal_groups')
         .select('id, find_id')
         .eq('creator_id', user.id);
 
@@ -215,7 +215,7 @@ export function useShareCounts() {
 
       // Count members per group excluding the creator
       const { data: members, error: memErr } = await supabase
-        .from('friend_group_members')
+        .from('personal_group_members')
         .select('group_id')
         .in('group_id', groupIds)
         .neq('user_id', user.id);
@@ -237,7 +237,7 @@ export function useShareCounts() {
 
 export interface SharedFind {
   find: Find;
-  group: FriendGroup;
+  group: PersonalGroup;
   sharedBy: string; // first name of the creator
 }
 
@@ -252,7 +252,7 @@ export function useSharedWithYou() {
 
       // Get groups where user is a member
       const { data: memberships, error: memErr } = await supabase
-        .from('friend_group_members')
+        .from('personal_group_members')
         .select('group_id')
         .eq('user_id', user.id);
 
@@ -263,7 +263,7 @@ export function useSharedWithYou() {
 
       // Get groups NOT created by user (i.e. shared by someone else)
       const { data: groups, error: grpErr } = await supabase
-        .from('friend_groups')
+        .from('personal_groups')
         .select(`
           id, find_id, creator_id, created_at,
           find:finds (id, title, url, content_type, thumbnail_url, source_name, category, prompts)
@@ -278,8 +278,8 @@ export function useSharedWithYou() {
       const result: SharedFind[] = [];
       for (const group of groups) {
         const { data: members } = await supabase
-          .from('friend_group_members')
-          .select('user_id, invite_status, profile:profiles!friend_group_members_user_id_fkey(id, first_name, last_name, avatar_url)')
+          .from('personal_group_members')
+          .select('user_id, invite_status, profile:profiles!personal_group_members_user_id_fkey(id, first_name, last_name, avatar_url)')
           .eq('group_id', group.id);
 
         const find = group.find as any;
@@ -325,26 +325,26 @@ export function useSharedWithYou() {
 
 // ─── Friend chat messages ───────────────────────────────────
 
-export function useFriendChatMessages(groupId: string) {
+export function usePersonalMessages(groupId: string) {
   const { user } = useAuth();
-  const queryKey = ['friend-chat-messages', groupId];
+  const queryKey = ['personal-messages', groupId];
 
   // Live subscription instead of 10-second polling
-  useRealtimeMessages(groupId, 'friend_chat_messages', queryKey);
+  useRealtimeMessages(groupId, 'personal_messages', queryKey);
 
   return useQuery({
     queryKey,
-    queryFn: async (): Promise<FriendChatMessage[]> => {
-      if (isDemoMode()) return demoFriendChatMessages.filter((m) => m.group_id === groupId);
+    queryFn: async (): Promise<PersonalMessage[]> => {
+      if (isDemoMode()) return demoPersonalMessages.filter((m) => m.group_id === groupId);
 
       const { data, error } = await supabase
-        .from('friend_chat_messages')
+        .from('personal_messages')
         .select('*')
         .eq('group_id', groupId)
         .order('created_at', { ascending: true });
 
       if (error) throw error;
-      const messages: FriendChatMessage[] = data ?? [];
+      const messages: PersonalMessage[] = data ?? [];
 
       if (!messages.length) return messages;
 
@@ -353,7 +353,7 @@ export function useFriendChatMessages(groupId: string) {
 
       // Fetch reactions
       const { data: reactions } = await supabase
-        .from('friend_chat_message_reactions')
+        .from('personal_message_reactions')
         .select('message_id, user_id, emoji')
         .in('message_id', messageIds);
 
@@ -375,7 +375,7 @@ export function useFriendChatMessages(groupId: string) {
       const replyMap = new Map<string, { content: string; user_id: string }>();
       if (replyIds.length) {
         const { data: parents } = await supabase
-          .from('friend_chat_messages')
+          .from('personal_messages')
           .select('id, content, user_id')
           .in('id', replyIds);
         for (const p of parents ?? []) {
@@ -395,15 +395,15 @@ export function useFriendChatMessages(groupId: string) {
 
 // ─── Toggle reaction on a friend chat message ──────────────
 
-export function useToggleFriendReaction() {
+export function useTogglePersonalReaction() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
 
   return useCallback(async (messageId: string, emoji: ReactionEmoji, groupId: string) => {
     if (!user || isDemoMode()) {
       // Optimistic toggle for demo
-      const queryKey = ['friend-chat-messages', groupId];
-      queryClient.setQueryData<FriendChatMessage[]>(queryKey, (prev) => {
+      const queryKey = ['personal-messages', groupId];
+      queryClient.setQueryData<PersonalMessage[]>(queryKey, (prev) => {
         if (!prev) return prev;
         return prev.map((m) => {
           if (m.id !== messageId) return m;
@@ -425,7 +425,7 @@ export function useToggleFriendReaction() {
 
     // Check if reaction already exists
     const { data: existing } = await supabase
-      .from('friend_chat_message_reactions')
+      .from('personal_message_reactions')
       .select('id')
       .eq('message_id', messageId)
       .eq('user_id', user.id)
@@ -433,9 +433,9 @@ export function useToggleFriendReaction() {
       .maybeSingle();
 
     if (existing) {
-      await supabase.from('friend_chat_message_reactions').delete().eq('id', existing.id);
+      await supabase.from('personal_message_reactions').delete().eq('id', existing.id);
     } else {
-      await supabase.from('friend_chat_message_reactions').insert({
+      await supabase.from('personal_message_reactions').insert({
         message_id: messageId,
         user_id: user.id,
         emoji,
@@ -446,20 +446,20 @@ export function useToggleFriendReaction() {
 
 // ─── Past friend sessions ───────────────────────────────────
 
-export function usePastFriendSessions() {
+export function usePastPersonalSessions() {
   const { user } = useAuth();
 
   return useQuery({
-    queryKey: ['past-friend-sessions'],
-    queryFn: async (): Promise<FriendSession[]> => {
-      if (isDemoMode()) return demoPastFriendSessions;
+    queryKey: ['past-personal-sessions'],
+    queryFn: async (): Promise<PersonalSession[]> => {
+      if (isDemoMode()) return demoPastPersonalSessions;
       if (!user) return [];
 
       const startOfToday = startOfTodayISO();
 
       // 1. All deliveries before today
       const { data: deliveries, error: delErr } = await supabase
-        .from('friend_find_deliveries')
+        .from('personal_find_deliveries')
         .select(`
           delivered_at,
           find:finds (id, title, url, content_type, thumbnail_url, source_name, category, prompts)
@@ -474,7 +474,7 @@ export function usePastFriendSessions() {
       const groupsByFindId = new Map<string, any>();
 
       const { data: memberships } = await supabase
-        .from('friend_group_members')
+        .from('personal_group_members')
         .select('group_id')
         .eq('user_id', user.id);
 
@@ -482,7 +482,7 @@ export function usePastFriendSessions() {
         const groupIds = memberships.map((m: { group_id: string }) => m.group_id);
 
         const { data: groups } = await supabase
-          .from('friend_groups')
+          .from('personal_groups')
           .select(`
             id, find_id, creator_id, created_at,
             find:finds (id, title, url, content_type, thumbnail_url, source_name, category, prompts)
@@ -494,8 +494,8 @@ export function usePastFriendSessions() {
         if (groups?.length) {
           for (const group of groups) {
             const { data: members } = await supabase
-              .from('friend_group_members')
-              .select('user_id, invite_status, profile:profiles!friend_group_members_user_id_fkey(id, first_name, last_name, avatar_url)')
+              .from('personal_group_members')
+              .select('user_id, invite_status, profile:profiles!personal_group_members_user_id_fkey(id, first_name, last_name, avatar_url)')
               .eq('group_id', group.id);
 
             groupsByFindId.set(group.find_id, {
@@ -513,7 +513,7 @@ export function usePastFriendSessions() {
       }
 
       // 3. Build sessions from deliveries, enriched with group data
-      const result: FriendSession[] = [];
+      const result: PersonalSession[] = [];
       const seenFindIds = new Set<string>();
 
       for (const d of (deliveries ?? [])) {
@@ -632,9 +632,9 @@ export function useShareFindWithFriends() {
       return data as string; // group_id
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['today-friend-finds'] });
+      queryClient.invalidateQueries({ queryKey: ['today-personal-finds'] });
       queryClient.invalidateQueries({ queryKey: ['shared-with-you'] });
-      queryClient.invalidateQueries({ queryKey: ['friend-groups'] });
+      queryClient.invalidateQueries({ queryKey: ['personal-groups'] });
       queryClient.invalidateQueries({ queryKey: ['share-counts'] });
     },
   });
@@ -671,8 +671,37 @@ export function useAddFriendByPhone() {
       if (result.found && !result.error) {
         queryClient.invalidateQueries({ queryKey: ['friends'] });
         queryClient.invalidateQueries({ queryKey: ['pending-friend-requests'] });
+        queryClient.invalidateQueries({ queryKey: ['sent-friend-requests'] });
       }
     },
+  });
+}
+
+// ─── Sent friend requests (outgoing, awaiting acceptance) ───
+
+export function useSentFriendRequests() {
+  const { user } = useAuth();
+
+  return useQuery({
+    queryKey: ['sent-friend-requests'],
+    queryFn: async (): Promise<Friendship[]> => {
+      if (isDemoMode()) return [];
+      if (!user) return [];
+
+      const { data, error } = await supabase
+        .from('friendships')
+        .select('*, friend:profiles!friendships_friend_id_fkey(id, first_name, last_name, avatar_url)')
+        .eq('user_id', user.id)
+        .eq('status', 'pending')
+        .order('created_at', { ascending: false });
+
+      if (error) throw error;
+      return (data ?? []).map((row: any) => ({
+        ...row,
+        friend: row.friend,
+      }));
+    },
+    enabled: isDemoMode() || !!user,
   });
 }
 
@@ -722,6 +751,27 @@ export function useRespondToFriendRequest() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['friends'] });
       queryClient.invalidateQueries({ queryKey: ['pending-friend-requests'] });
+      queryClient.invalidateQueries({ queryKey: ['sent-friend-requests'] });
+      queryClient.invalidateQueries({ queryKey: ['today-friend-finds'] });
+      queryClient.invalidateQueries({ queryKey: ['shared-with-you'] });
+      queryClient.invalidateQueries({ queryKey: ['friend-groups'] });
+    },
+  });
+}
+
+// ─── Remove friend (both sides) ────────────────────────────
+
+export function useRemoveFriend() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (friendId: string): Promise<void> => {
+      const { error } = await supabase.rpc('remove_friend', { p_friend_id: friendId });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['friends'] });
+      queryClient.invalidateQueries({ queryKey: ['sent-friend-requests'] });
       queryClient.invalidateQueries({ queryKey: ['today-friend-finds'] });
       queryClient.invalidateQueries({ queryKey: ['shared-with-you'] });
       queryClient.invalidateQueries({ queryKey: ['friend-groups'] });
@@ -773,6 +823,7 @@ export function useFriendshipRealtime(callbacks?: {
           } else {
             // Accepted friendship (reverse row created on accept)
             queryClient.invalidateQueries({ queryKey: ['friends'] });
+            queryClient.invalidateQueries({ queryKey: ['sent-friend-requests'] });
             queryClient.invalidateQueries({ queryKey: ['today-friend-finds'] });
             queryClient.invalidateQueries({ queryKey: ['shared-with-you'] });
 
@@ -787,6 +838,37 @@ export function useFriendshipRealtime(callbacks?: {
               }
             }
           }
+        }
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'friendships',
+          filter: `user_id=eq.${user.id}`,
+        },
+        (payload) => {
+          const newStatus = (payload.new as any)?.status as string | undefined;
+          if (newStatus === 'accepted') {
+            // Our sent request was accepted
+            queryClient.invalidateQueries({ queryKey: ['friends'] });
+            queryClient.invalidateQueries({ queryKey: ['sent-friend-requests'] });
+            queryClient.invalidateQueries({ queryKey: ['today-friend-finds'] });
+          }
+        }
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: 'DELETE',
+          schema: 'public',
+          table: 'friendships',
+        },
+        () => {
+          queryClient.invalidateQueries({ queryKey: ['friends'] });
+          queryClient.invalidateQueries({ queryKey: ['sent-friend-requests'] });
+          queryClient.invalidateQueries({ queryKey: ['pending-friend-requests'] });
         }
       )
       .subscribe();

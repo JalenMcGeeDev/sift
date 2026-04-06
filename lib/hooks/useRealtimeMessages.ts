@@ -1,10 +1,10 @@
 import { isDemoMode } from '@/lib/demo-data';
 import { supabase } from '@/lib/supabase';
-import type { ChatMessage, FriendChatMessage, ReactionEmoji, ReactionSummary } from '@/lib/types';
+import type { GroupMessage, PersonalMessage, ReactionEmoji, ReactionSummary } from '@/lib/types';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 
-type MessageRow = ChatMessage | FriendChatMessage;
+type MessageRow = GroupMessage | PersonalMessage;
 
 interface ReactionPayload {
   id: string;
@@ -51,7 +51,7 @@ function patchReactions(
  */
 export function useRealtimeMessages(
   groupId: string,
-  table: 'chat_messages' | 'friend_chat_messages',
+  table: 'group_messages' | 'personal_messages',
   queryKey: string[],
 ) {
   const queryClient = useQueryClient();
@@ -60,9 +60,9 @@ export function useRealtimeMessages(
   useEffect(() => {
     if (isDemoMode() || !groupId) return;
 
-    const reactionTable = table === 'chat_messages'
-      ? 'chat_message_reactions'
-      : 'friend_chat_message_reactions';
+    const reactionTable = table === 'group_messages'
+      ? 'group_message_reactions'
+      : 'personal_message_reactions';
 
     // We need the current user id for marking includesUser on reactions
     const currentUserId = supabase.auth.getUser().then((r) => r.data.user?.id ?? '');

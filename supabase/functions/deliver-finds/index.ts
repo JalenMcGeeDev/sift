@@ -2,13 +2,14 @@
 //
 // Takes approved find candidates, publishes them to the `finds` table,
 // matches them to users based on interest categories, and creates
-// deliveries for both strangers and friends.
+// deliveries for both groups and personal feeds.
 //
-// Strangers: `daily_find_deliveries` with auto-formed 3-person groups.
-// Friends:   `friend_find_deliveries` (no auto-grouping — users form
-//            their own friend_groups via the share flow).
-//
-// Each user gets TWO different finds per day — one per section.
+// Groups:   `group_find_deliveries` with auto-formed 3-person groups.
+//           Delivered every other day, only when enough users exist to
+//           form at least one group of 3.
+// Personal: `personal_find_deliveries` — 1 find per user per day.
+//           (No auto-grouping — users form their own personal_groups
+//            via the share flow.)
 //
 // Designed to run once daily via cron, after editors have approved
 // candidates for the day.
@@ -45,6 +46,7 @@ async function sendPushNotifications(
   userIds: string[],
   title: string,
   body: string,
+  data?: Record<string, unknown>,
 ) {
   if (!userIds.length) return;
 
@@ -63,6 +65,7 @@ async function sendPushNotifications(
     sound: 'default',
     title,
     body,
+    ...(data ? { data } : {}),
   }));
 
   // Expo push API accepts batches of up to 100
@@ -112,25 +115,45 @@ Deno.serve(async (req) => {
       byCategory.set(c.category, list);
     }
 
-    let strangerDeliveries = 0;
-    let friendDeliveries = 0;
+    let groupDeliveries = 0;
+    let personalDeliveries = 0;
     let groupsFormed = 0;
 
     // Track users delivered within this run to enforce 1 per user
-    const deliveredStrangerThisRun = new Set<string>();
-    const deliveredFriendThisRun = new Set<string>();
+    const deliveredGroupThisRun = new Set<string>();
+    const deliveredPersonalThisRun = new Set<string>();
+    // Track which find_id each user received as a group find (to prevent same-day duplicates)
+    const userGroupFindId = new Map<string, string>();
+
+    // ── Per-user every-other-day cadence for group delivery ─
+    // Each user must have a 1-day gap between group deliveries.
+    // If a user misses their day (no group formed), they retry next day.
+    const yesterdayStart = new Date();
+    yesterdayStart.setDate(yesterdayStart.getDate() - 1);
+    yesterdayStart.setHours(0, 0, 0, 0);
+
+    const { data: recentGroupDeliveries } = await supabase
+      .from('group_find_deliveries')
+      .select('user_id')
+      .gte('delivered_at', yesterdayStart.toISOString());
+
+    // Users who received a group find yesterday or today are ineligible
+    const recentlyDeliveredGroup = new Set(
+      (recentGroupDeliveries ?? []).map((d: { user_id: string }) => d.user_id)
+    );
+    console.log(`${recentlyDeliveredGroup.size} user(s) on group cooldown (delivered in last 1-2 days)`);
 
     // 2. For each category with candidates, find matching users
     for (const [category, categoryCandidates] of byCategory) {
-      // Split candidates: even indices → stranger pool, odd → friend pool
-      const strangerPool: FindCandidate[] = [];
-      const friendPool: FindCandidate[] = [];
+      // Split candidates: even indices → group pool, odd → personal pool
+      const groupPool: FindCandidate[] = [];
+      const personalPool: FindCandidate[] = [];
       for (let ci = 0; ci < categoryCandidates.length; ci++) {
-        if (ci % 2 === 0) strangerPool.push(categoryCandidates[ci]);
-        else friendPool.push(categoryCandidates[ci]);
+        if (ci % 2 === 0) groupPool.push(categoryCandidates[ci]);
+        else personalPool.push(categoryCandidates[ci]);
       }
 
-      // Track published find IDs for potential reuse in friend deliveries
+      // Track published find IDs for potential reuse in personal deliveries
       const publishedFindIds = new Map<string, string>();
 
       // Find users who have this category in their interests
@@ -143,10 +166,23 @@ Deno.serve(async (req) => {
       if (usersErr) throw usersErr;
       if (!users?.length) continue;
 
-      // Filter to users whose interests include this category
+      // Filter to users whose interests include this category.
+      // interests are stored as IDs (e.g. "tech-1"); resolve to category by
+      // checking the interest ID prefix against the category name, or by
+      // direct category match on the interests table mapping.
+      // Interest IDs follow the pattern "<category-prefix>-<n>", and the
+      // interests table maps id -> category (e.g. "tech-1" -> "technology").
+      // We resolve by fetching the category map once and using it.
+      const { data: interestRows } = await supabase
+        .from('interests')
+        .select('id, category');
+      const interestCategoryMap = new Map<string, string>(
+        (interestRows ?? []).map((r: { id: string; category: string }) => [r.id, r.category])
+      );
+
       const typedUsers = users as { id: string; interests: string[] }[];
       const matchingUsers = typedUsers.filter((u) =>
-        u.interests.some((i) => i.toLowerCase().includes(category))
+        u.interests.some((i) => interestCategoryMap.get(i) === category)
       );
 
       if (!matchingUsers.length) {
@@ -157,36 +193,27 @@ Deno.serve(async (req) => {
       const todayStart = new Date();
       todayStart.setHours(0, 0, 0, 0);
 
-      // ── Stranger deliveries ───────────────────────────────
+      // ── Group deliveries ─────────────────────────────────
 
-      // Check which users already received a stranger find today
-      const { data: existingStrangerDeliveries } = await supabase
-        .from('daily_find_deliveries')
-        .select('user_id')
-        .gte('delivered_at', todayStart.toISOString());
-
-      const alreadyDeliveredStranger = new Set(
-        (existingStrangerDeliveries ?? []).map((d: { user_id: string }) => d.user_id)
+      // Per-user cadence: skip users who got a group find yesterday or today
+      const eligibleGroupUsers = matchingUsers.filter(
+        (u) => !recentlyDeliveredGroup.has(u.id) && !deliveredGroupThisRun.has(u.id)
       );
 
-      const eligibleStrangerUsers = matchingUsers.filter(
-        (u) => !alreadyDeliveredStranger.has(u.id) && !deliveredStrangerThisRun.has(u.id)
-      );
+      if (eligibleGroupUsers.length && groupPool.length) {
+        // Cap group finds: need at least 3 users per find for group formation
+        const maxGroupFinds = Math.max(1, Math.floor(eligibleGroupUsers.length / 3));
+        const numGroupFinds = Math.min(groupPool.length, maxGroupFinds);
+        const groupBuckets = distributeUsers(eligibleGroupUsers, numGroupFinds);
 
-      if (eligibleStrangerUsers.length && strangerPool.length) {
-        // Cap stranger finds: need at least 3 users per find for group formation
-        const maxStrangerFinds = Math.max(1, Math.floor(eligibleStrangerUsers.length / 3));
-        const numStrangerFinds = Math.min(strangerPool.length, maxStrangerFinds);
-        const strangerBuckets = distributeUsers(eligibleStrangerUsers, numStrangerFinds);
+        console.log(`Distributing ${eligibleGroupUsers.length} group users across ${numGroupFinds} finds for "${category}"`);
 
-        console.log(`Distributing ${eligibleStrangerUsers.length} stranger users across ${numStrangerFinds} finds for "${category}"`);
-
-        for (let bi = 0; bi < strangerBuckets.length; bi++) {
-          const bucketUsers = strangerBuckets[bi];
+        for (let bi = 0; bi < groupBuckets.length; bi++) {
+          const bucketUsers = groupBuckets[bi];
           if (!bucketUsers.length) continue;
-          const candidate = strangerPool[bi];
+          const candidate = groupPool[bi];
 
-          const { data: strangerFind, error: sfErr } = await supabase
+          const { data: groupFind, error: sfErr } = await supabase
             .from('finds')
             .insert({
               title: candidate.title,
@@ -201,11 +228,11 @@ Deno.serve(async (req) => {
             .single();
 
           if (sfErr) {
-            console.error(`Failed to publish stranger find: ${sfErr.message}`);
+            console.error(`Failed to publish group find: ${sfErr.message}`);
             continue;
           }
 
-          publishedFindIds.set(candidate.id, strangerFind.id);
+          publishedFindIds.set(candidate.id, groupFind.id);
 
           await supabase
             .from('find_candidates')
@@ -214,42 +241,17 @@ Deno.serve(async (req) => {
 
           const chatClosesAt = new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString();
 
-          const deliveries = bucketUsers.map((u) => ({
-            user_id: u.id,
-            find_id: strangerFind.id,
-            delivered_at: new Date().toISOString(),
-            chat_closes_at: chatClosesAt,
-          }));
-
-          const { error: delErr } = await supabase
-            .from('daily_find_deliveries')
-            .insert(deliveries);
-
-          if (delErr) {
-            console.error(`Stranger delivery insert error: ${delErr.message}`);
-          } else {
-            strangerDeliveries += bucketUsers.length;
-            for (const u of bucketUsers) deliveredStrangerThisRun.add(u.id);
-            console.log(`  Delivered stranger find "${candidate.title}" to ${bucketUsers.length} users`);
-
-            await sendPushNotifications(
-              supabase,
-              bucketUsers.map((u) => u.id),
-              'Your daily Find is here ✨',
-              candidate.title,
-            );
-          }
-
-          // Form groups of 3 within this bucket
+          // Form groups of 3 first — only deliver to users who land in a group
           const shuffled = shuffleArray(bucketUsers.map((u) => u.id));
+          const groupedUserIds: string[] = [];
 
           for (let i = 0; i + 2 < shuffled.length; i += 3) {
             const groupMembers = shuffled.slice(i, i + 3);
 
             const { data: group, error: grpErr } = await supabase
-              .from('groups')
+              .from('find_groups')
               .insert({
-                find_id: strangerFind.id,
+                find_id: groupFind.id,
                 closes_at: chatClosesAt,
               })
               .select()
@@ -266,63 +268,100 @@ Deno.serve(async (req) => {
             }));
 
             const { error: memErr } = await supabase
-              .from('group_members')
+              .from('find_group_members')
               .insert(memberInserts);
 
             if (memErr) {
               console.error(`Group member insert error: ${memErr.message}`);
             } else {
               groupsFormed++;
+              groupedUserIds.push(...groupMembers);
             }
           }
 
           const leftover = shuffled.length % 3;
           if (leftover > 0) {
-            console.log(`  ${leftover} user(s) in solo reflection mode for strangers: ${category}`);
+            console.log(`  ${leftover} user(s) skipped (not enough for a group): ${category}`);
+          }
+
+          // Only deliver to users who were placed in a group
+          if (groupedUserIds.length === 0) {
+            console.log(`  No groups formed for "${candidate.title}" — skipping delivery`);
+            continue;
+          }
+
+          const deliveries = groupedUserIds.map((uid) => ({
+            user_id: uid,
+            find_id: groupFind.id,
+            delivered_at: new Date().toISOString(),
+            chat_closes_at: chatClosesAt,
+          }));
+
+          const { error: delErr } = await supabase
+            .from('group_find_deliveries')
+            .insert(deliveries);
+
+          if (delErr) {
+            console.error(`Group delivery insert error: ${delErr.message}`);
+          } else {
+            groupDeliveries += groupedUserIds.length;
+            for (const uid of groupedUserIds) {
+              deliveredGroupThisRun.add(uid);
+              userGroupFindId.set(uid, groupFind.id);
+            }
+            console.log(`  Delivered group find "${candidate.title}" to ${groupedUserIds.length} users (${groupsFormed} group(s))`);
+
+            await sendPushNotifications(
+              supabase,
+              groupedUserIds,
+              'Your daily Find is here ✨',
+              candidate.title,
+              { type: 'daily_find', find_id: groupFind.id },
+            );
           }
         }
       }
 
-      // ── Friend deliveries ─────────────────────────────────
+      // ── Personal deliveries ───────────────────────────────
 
-      const { data: existingFriendDeliveries } = await supabase
-        .from('friend_find_deliveries')
+      const { data: existingPersonalDeliveries } = await supabase
+        .from('personal_find_deliveries')
         .select('user_id')
         .gte('delivered_at', todayStart.toISOString());
 
-      const alreadyDeliveredFriend = new Set(
-        (existingFriendDeliveries ?? []).map((d: { user_id: string }) => d.user_id)
+      const alreadyDeliveredPersonal = new Set(
+        (existingPersonalDeliveries ?? []).map((d: { user_id: string }) => d.user_id)
       );
 
-      const eligibleFriendUsers = matchingUsers.filter(
-        (u) => !alreadyDeliveredFriend.has(u.id) && !deliveredFriendThisRun.has(u.id)
+      const eligiblePersonalUsers = matchingUsers.filter(
+        (u) => !alreadyDeliveredPersonal.has(u.id) && !deliveredPersonalThisRun.has(u.id)
       );
 
-      if (eligibleFriendUsers.length) {
-        // Use friend pool if available, otherwise fall back to stranger pool
-        const effectiveFriendPool = friendPool.length > 0 ? friendPool : strangerPool;
-        const numFriendFinds = Math.min(effectiveFriendPool.length, Math.max(1, Math.ceil(eligibleFriendUsers.length / 25)));
-        const friendBuckets = distributeUsers(eligibleFriendUsers, numFriendFinds);
+      if (eligiblePersonalUsers.length) {
+        // Use personal pool if available, otherwise fall back to group pool
+        const effectivePersonalPool = personalPool.length > 0 ? personalPool : groupPool;
+        const numPersonalFinds = Math.min(effectivePersonalPool.length, Math.max(1, Math.ceil(eligiblePersonalUsers.length / 25)));
+        const personalBuckets = distributeUsers(eligiblePersonalUsers, numPersonalFinds);
 
-        console.log(`Distributing ${eligibleFriendUsers.length} friend users across ${numFriendFinds} finds for "${category}"`);
+        console.log(`Distributing ${eligiblePersonalUsers.length} personal users across ${numPersonalFinds} finds for "${category}"`);
 
-        const strangerPushUsers = new Set(
-          eligibleStrangerUsers?.map((u: { id: string }) => u.id) ?? []
+        const groupPushUsers = new Set(
+          eligibleGroupUsers?.map((u: { id: string }) => u.id) ?? []
         );
 
-        for (let bi = 0; bi < friendBuckets.length; bi++) {
-          const bucketUsers = friendBuckets[bi];
+        for (let bi = 0; bi < personalBuckets.length; bi++) {
+          const bucketUsers = personalBuckets[bi];
           if (!bucketUsers.length) continue;
-          const candidate = effectiveFriendPool[bi];
+          const candidate = effectivePersonalPool[bi];
 
-          let friendFindId: string;
+          let personalFindId: string;
           const isReuse = publishedFindIds.has(candidate.id);
 
           if (isReuse) {
-            // Already published during stranger delivery — reuse
-            friendFindId = publishedFindIds.get(candidate.id)!;
+            // Already published during group delivery — reuse
+            personalFindId = publishedFindIds.get(candidate.id)!;
           } else {
-            const { data: friendFind, error: ffErr } = await supabase
+            const { data: personalFind, error: ffErr } = await supabase
               .from('finds')
               .insert({
                 title: candidate.title,
@@ -337,7 +376,7 @@ Deno.serve(async (req) => {
               .single();
 
             if (ffErr) {
-              console.error(`Failed to publish friend find: ${ffErr.message}`);
+              console.error(`Failed to publish personal find: ${ffErr.message}`);
               continue;
             }
 
@@ -346,35 +385,45 @@ Deno.serve(async (req) => {
               .update({ status: 'published', published_at: new Date().toISOString() })
               .eq('id', candidate.id);
 
-            friendFindId = friendFind.id;
+            personalFindId = personalFind.id;
           }
 
-          const fDeliveries = bucketUsers.map((u) => ({
+          // Exclude users who already received this same find as a group find today
+          const safeBucketUsers = bucketUsers.filter(
+            (u) => userGroupFindId.get(u.id) !== personalFindId
+          );
+          if (safeBucketUsers.length < bucketUsers.length) {
+            console.log(`  Skipped ${bucketUsers.length - safeBucketUsers.length} user(s) — already got this find as a group find`);
+          }
+          if (!safeBucketUsers.length) continue;
+
+          const fDeliveries = safeBucketUsers.map((u) => ({
             user_id: u.id,
-            find_id: friendFindId,
+            find_id: personalFindId,
             delivered_at: new Date().toISOString(),
           }));
 
           const { error: fDelErr } = await supabase
-            .from('friend_find_deliveries')
+            .from('personal_find_deliveries')
             .insert(fDeliveries);
 
           if (fDelErr) {
-            console.error(`Friend delivery insert error: ${fDelErr.message}`);
+            console.error(`Personal delivery insert error: ${fDelErr.message}`);
           } else {
-            friendDeliveries += bucketUsers.length;
-            for (const u of bucketUsers) deliveredFriendThisRun.add(u.id);
-            console.log(`  Delivered friend find "${candidate.title}" to ${bucketUsers.length} users${isReuse ? ' (reused)' : ''}`);
+            personalDeliveries += safeBucketUsers.length;
+            for (const u of safeBucketUsers) deliveredPersonalThisRun.add(u.id);
+            console.log(`  Delivered personal find "${candidate.title}" to ${safeBucketUsers.length} users${isReuse ? ' (reused)' : ''}`);
 
-            const friendOnlyUsers = bucketUsers
+            const personalOnlyUsers = safeBucketUsers
               .map((u) => u.id)
-              .filter((id) => !strangerPushUsers.has(id));
-            if (friendOnlyUsers.length) {
+              .filter((id) => !groupPushUsers.has(id));
+            if (personalOnlyUsers.length) {
               await sendPushNotifications(
                 supabase,
-                friendOnlyUsers,
+                personalOnlyUsers,
                 'Your daily Find is here ✨',
                 candidate.title,
+                { type: 'daily_find', find_id: personalFindId },
               );
             }
           }
@@ -384,8 +433,8 @@ Deno.serve(async (req) => {
 
     return json({
       message: 'Delivery complete',
-      stranger_finds_delivered: strangerDeliveries,
-      friend_finds_delivered: friendDeliveries,
+      group_finds_delivered: groupDeliveries,
+      personal_finds_delivered: personalDeliveries,
       groups_formed: groupsFormed,
     });
   } catch (err) {

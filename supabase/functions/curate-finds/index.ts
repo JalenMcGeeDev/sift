@@ -28,6 +28,38 @@ interface FeedItem {
   thumbnail_url?: string;
 }
 
+// ── Blocked Paywall Domains ─────────────────────────────────
+// Sites known to be fully or metered paywalled. Checked against
+// the URL hostname BEFORE any HTTP fetch to avoid wasted work.
+
+const BLOCKED_DOMAINS = [
+  'technologyreview.com',
+  'nytimes.com',
+  'wsj.com',
+  'ft.com',
+  'economist.com',
+  'theathletic.com',
+  'bloomberg.com',
+  'washingtonpost.com',
+  'newyorker.com',
+  'wired.com',
+  'theatlantic.com',
+  'hbr.org',
+  'foreignpolicy.com',
+  'barrons.com',
+  'thetimes.co.uk',
+  'telegraph.co.uk',
+];
+
+function isBlockedDomain(url: string): boolean {
+  try {
+    const hostname = new URL(url).hostname.toLowerCase();
+    return BLOCKED_DOMAINS.some((d) => hostname === d || hostname.endsWith(`.${d}`));
+  } catch {
+    return false;
+  }
+}
+
 // ── RSS Parsing ─────────────────────────────────────────────
 
 async function parseFeed(feedUrl: string): Promise<FeedItem[]> {
@@ -601,22 +633,8 @@ function detectPaywall(html: string): boolean {
     if (lower.includes(phrase)) return true;
   }
 
-  // Metered paywall domains — sites known to allow N free articles then paywall
-  const meteredDomains = [
-    'technologyreview.com',
-    'nytimes.com',
-    'wsj.com',
-    'ft.com',
-    'economist.com',
-    'theathletic.com',
-    'bloomberg.com',
-    'washingtonpost.com',
-    'newyorker.com',
-    'wired.com',
-    'theatlantic.com',
-    'hbr.org',
-  ];
-  for (const domain of meteredDomains) {
+  // Metered paywall domains — secondary HTML-based check (primary is URL-based isBlockedDomain)
+  for (const domain of BLOCKED_DOMAINS) {
     if (lower.includes(domain)) return true;
   }
 
@@ -831,6 +849,12 @@ async function processItem(
   supabase: ReturnType<typeof createServiceClient>,
 ): Promise<boolean> {
   try {
+    // Block known paywalled domains at the URL level before any HTTP fetching
+    if (isBlockedDomain(item.url)) {
+      console.log(`  Skipping (blocked domain): ${item.title} — ${item.url}`);
+      return false;
+    }
+
     // Extract content text
     let contentText: string | null;
     if (item.content_type === 'video' || item.content_type === 'podcast') {

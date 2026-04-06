@@ -1,0 +1,321 @@
+﻿--------- beginning of main
+04-03 18:34:46.830   883   883 I app.find.mobile: Using CollectorTypeCMC GC.
+04-03 18:34:46.841   883   883 D nativeloader: Load libframework-connectivity-tiramisu-jni.so using APEX ns com_android_tethering for caller /apex/com.android.tethering/javalib/framework-connectivity-t.jar: ok
+04-03 18:34:46.842   883   883 D ActivityThread: setConscryptValidator
+04-03 18:34:46.842   883   883 D ActivityThread: setConscryptValidator - put
+04-03 18:34:46.868   883   883 W app.find.mobile: Failed to find entry 'classes.dex': Entry not found
+04-03 18:34:46.868   883   883 W app.find.mobile: Failed to find entry 'classes.dex': Entry not found
+04-03 18:34:46.869   883   883 W app.find.mobile: Failed to find entry 'classes.dex': Entry not found
+04-03 18:34:46.869   883   883 D nativeloader: Configuring clns-9 for other apk /data/app/~~ppwpBkNIyVbmjBUs_kdNDw==/app.find.mobile-lT6PufOYOQwHBYjsf_HfeA==/base.apk:/data/app/~~ppwpBkNIyVbmjBUs_kdNDw==/app.find.mobile-lT6PufOYOQwHBYjsf_HfeA==/split_config.arm64_v8a.apk:/data/app/~~ppwpBkNIyVbmjBUs_kdNDw==/app.find.mobile-lT6PufOYOQwHBYjsf_HfeA==/split_config.en.apk:/data/app/~~ppwpBkNIyVbmjBUs_kdNDw==/app.find.mobile-lT6PufOYOQwHBYjsf_HfeA==/split_config.xxhdpi.apk. target_sdk_version=36, uses_libraries=, library_path=/data/app/~~ppwpBkNIyVbmjBUs_kdNDw==/app.find.mobile-lT6PufOYOQwHBYjsf_HfeA==/lib/arm64:/data/app/~~ppwpBkNIyVbmjBUs_kdNDw==/app.find.mobile-lT6PufOYOQwHBYjsf_HfeA==/base.apk!/lib/arm64-v8a:/data/app/~~ppwpBkNIyVbmjBUs_kdNDw==/app.find.mobile-lT6PufOYOQwHBYjsf_HfeA==/split_config.arm64_v8a.apk!/lib/arm64-v8a:/data/app/~~ppwpBkNIyVbmjBUs_kdNDw==/app.find.mobile-lT6PufOYOQwHBYjsf_HfeA==/split_config.en.apk!/lib/arm64-v8a:/data/app/~~ppwpBkNIyVbmjBUs_kdNDw==/app.find.mobile-lT6PufOYOQwHBYjsf_HfeA==/split_config.xxhdpi.apk!/lib/arm64-v8a, per
+04-03 18:34:46.874   883   883 V GraphicsEnvironment: Currently set values for:
+04-03 18:34:46.874   883   883 V GraphicsEnvironment:   angle_gl_driver_selection_pkgs=[]
+04-03 18:34:46.874   883   883 V GraphicsEnvironment:   angle_gl_driver_selection_values=[]
+04-03 18:34:46.874   883   883 V GraphicsEnvironment: app.find.mobile is not listed in per-application setting
+04-03 18:34:46.874   883   883 V GraphicsEnvironment: ANGLE allowlist from config: 
+04-03 18:34:46.874   883   883 V GraphicsEnvironment: app.find.mobile is not listed in ANGLE allowlist or settings, returning default
+04-03 18:34:46.874   883   883 V GraphicsEnvironment: App is not on the allowlist for updatable production driver.
+04-03 18:34:46.881   883   883 I FirebaseApp: Device unlocked: initializing all Firebase APIs for app [DEFAULT]
+04-03 18:34:46.882   883   883 I FirebaseInitProvider: FirebaseApp initialization successful
+04-03 18:34:46.891   883   883 W SoLoader: Initializing SoLoader: 0
+04-03 18:34:46.891   883   883 W SoLoader: Recording new base apk path: /data/app/~~ppwpBkNIyVbmjBUs_kdNDw==/app.find.mobile-lT6PufOYOQwHBYjsf_HfeA==/base.apk
+04-03 18:34:46.891   883   883 W SoLoader: Previously recorded 0 base apk paths.
+04-03 18:34:46.891   883   883 I SoLoader: Preparing SO source: DirectorySoSource[root = /vendor/lib64 flags = 2]
+04-03 18:34:46.891   883   883 I SoLoader: Preparing SO source: DirectorySoSource[root = /system/lib64 flags = 2]
+04-03 18:34:46.891   883   883 I SoLoader: Preparing SO source: DirectApkSoSource[root = [/data/app/~~ppwpBkNIyVbmjBUs_kdNDw==/app.find.mobile-lT6PufOYOQwHBYjsf_HfeA==/split_config.en.apk!/lib/arm64-v8a, /data/app/~~ppwpBkNIyVbmjBUs_kdNDw==/app.find.mobile-lT6PufOYOQwHBYjsf_HfeA==/split_config.arm64_v8a.apk!/lib/arm64-v8a, /data/app/~~ppwpBkNIyVbmjBUs_kdNDw==/app.find.mobile-lT6PufOYOQwHBYjsf_HfeA==/base.apk!/lib/arm64-v8a, /data/app/~~ppwpBkNIyVbmjBUs_kdNDw==/app.find.mobile-lT6PufOYOQwHBYjsf_HfeA==/split_config.xxhdpi.apk!/lib/arm64-v8a]]
+04-03 18:34:46.893   883   883 I SoLoader: Preparing SO source: ApplicationSoSource[DirectorySoSource[root = /data/app/~~ppwpBkNIyVbmjBUs_kdNDw==/app.find.mobile-lT6PufOYOQwHBYjsf_HfeA==/lib/arm64 flags = 0]]
+04-03 18:34:46.893   883   883 I SoLoader: init finish: 4 SO sources prepared
+04-03 18:34:46.893   883   883 W SoLoader: SoLoader initialized: 8
+04-03 18:34:46.898   883   883 D nativeloader: Load /data/app/~~ppwpBkNIyVbmjBUs_kdNDw==/app.find.mobile-lT6PufOYOQwHBYjsf_HfeA==/split_config.arm64_v8a.apk!/lib/arm64-v8a/libc++_shared.so using class loader ns clns-9 (caller=/data/app/~~ppwpBkNIyVbmjBUs_kdNDw==/app.find.mobile-lT6PufOYOQwHBYjsf_HfeA==/base.apk!classes2.dex): ok
+04-03 18:34:46.900   883   883 D nativeloader: Load /data/app/~~ppwpBkNIyVbmjBUs_kdNDw==/app.find.mobile-lT6PufOYOQwHBYjsf_HfeA==/split_config.arm64_v8a.apk!/lib/arm64-v8a/libjsi.so using class loader ns clns-9 (caller=/data/app/~~ppwpBkNIyVbmjBUs_kdNDw==/app.find.mobile-lT6PufOYOQwHBYjsf_HfeA==/base.apk!classes2.dex): ok
+04-03 18:34:46.902   883   883 D nativeloader: Load /data/app/~~ppwpBkNIyVbmjBUs_kdNDw==/app.find.mobile-lT6PufOYOQwHBYjsf_HfeA==/split_config.arm64_v8a.apk!/lib/arm64-v8a/libfbjni.so using class loader ns clns-9 (caller=/data/app/~~ppwpBkNIyVbmjBUs_kdNDw==/app.find.mobile-lT6PufOYOQwHBYjsf_HfeA==/base.apk!classes2.dex): ok
+04-03 18:34:46.909   883   883 D nativeloader: Load /data/app/~~ppwpBkNIyVbmjBUs_kdNDw==/app.find.mobile-lT6PufOYOQwHBYjsf_HfeA==/split_config.arm64_v8a.apk!/lib/arm64-v8a/libreactnative.so using class loader ns clns-9 (caller=/data/app/~~ppwpBkNIyVbmjBUs_kdNDw==/app.find.mobile-lT6PufOYOQwHBYjsf_HfeA==/base.apk!classes2.dex): ok
+04-03 18:34:46.909   883   883 D jni_lib_merge: Entering merged library JNI_OnLoad.
+04-03 18:34:46.909   883   883 D jni_lib_merge: Preparing 12 pre-merged libs (including stub)
+04-03 18:34:46.909   883   883 D jni_lib_merge: Preparing to register libfabricjni_so.  onload_func: 0x6d854757f8
+04-03 18:34:46.909   883   883 D jni_lib_merge: Preparing to register libreact_devsupportjni_so.  onload_func: 0x6d8552fa7c
+04-03 18:34:46.909   883   883 D jni_lib_merge: Preparing to register libreact_featureflagsjni_so.  onload_func: 0x6d85549518
+04-03 18:34:46.909   883   883 D jni_lib_merge: Preparing to register libreact_newarchdefaults_so.  onload_func: 0x6d8558a1f8
+04-03 18:34:46.909   883   883 D jni_lib_merge: Preparing to register libreactnativeblob_so.  onload_func: 0x6d85629c88
+04-03 18:34:46.909   883   883 D jni_lib_merge: Preparing to register libreactnativejni_so.  onload_func: 0x6d85640548
+04-03 18:34:46.909   883   883 D jni_lib_merge: Preparing to register libreactnativejni_common_so.  onload_func: 0x6d85646e24
+04-03 18:34:46.909   883   883 D jni_lib_merge: Preparing to register librninstance_so.  onload_func: 0x6d85660c50
+04-03 18:34:46.909   883   883 D jni_lib_merge: Preparing to register libturbomodulejsijni_so.  onload_func: 0x6d85709e38
+04-03 18:34:46.909   883   883 D jni_lib_merge: Preparing to register libuimanagerjni_so.  onload_func: 0x6d85711330
+04-03 18:34:46.909   883   883 D jni_lib_merge: Preparing to register libyoga_so.  onload_func: 0x6d857188f4
+04-03 18:34:46.909   883   883 D jni_lib_merge: About to register 11 actual methods.
+04-03 18:34:46.913   883   883 D nativeloader: Load /data/app/~~ppwpBkNIyVbmjBUs_kdNDw==/app.find.mobile-lT6PufOYOQwHBYjsf_HfeA==/split_config.arm64_v8a.apk!/lib/arm64-v8a/libreact_codegen_rnscreens.so using class loader ns clns-9 (caller=/data/app/~~ppwpBkNIyVbmjBUs_kdNDw==/app.find.mobile-lT6PufOYOQwHBYjsf_HfeA==/base.apk!classes2.dex): ok
+04-03 18:34:46.913   883   883 D jni_lib_merge: Entering merged library JNI_OnLoad.
+04-03 18:34:46.913   883   883 D jni_lib_merge: Preparing 12 pre-merged libs (including stub)
+04-03 18:34:46.913   883   883 D jni_lib_merge: Preparing to register libfabricjni_so.  onload_func: 0x6d854757f8
+04-03 18:34:46.913   883   883 D jni_lib_merge: Preparing to register libreact_devsupportjni_so.  onload_func: 0x6d8552fa7c
+04-03 18:34:46.913   883   883 D jni_lib_merge: Preparing to register libreact_featureflagsjni_so.  onload_func: 0x6d85549518
+04-03 18:34:46.913   883   883 D jni_lib_merge: Preparing to register libreact_newarchdefaults_so.  onload_func: 0x6d8558a1f8
+04-03 18:34:46.913   883   883 D jni_lib_merge: Preparing to register libreactnativeblob_so.  onload_func: 0x6d85629c88
+04-03 18:34:46.913   883   883 D jni_lib_merge: Preparing to register libreactnativejni_so.  onload_func: 0x6d85640548
+04-03 18:34:46.913   883   883 D jni_lib_merge: Preparing to register libreactnativejni_common_so.  onload_func: 0x6d85646e24
+04-03 18:34:46.913   883   883 D jni_lib_merge: Preparing to register librninstance_so.  onload_func: 0x6d85660c50
+04-03 18:34:46.913   883   883 D jni_lib_merge: Preparing to register libturbomodulejsijni_so.  onload_func: 0x6d85709e38
+04-03 18:34:46.913   883   883 D jni_lib_merge: Preparing to register libuimanagerjni_so.  onload_func: 0x6d85711330
+04-03 18:34:46.913   883   883 D jni_lib_merge: Preparing to register libyoga_so.  onload_func: 0x6d857188f4
+04-03 18:34:46.913   883   883 D jni_lib_merge: About to register 11 actual methods.
+04-03 18:34:46.914   883   883 D nativeloader: Load /data/app/~~ppwpBkNIyVbmjBUs_kdNDw==/app.find.mobile-lT6PufOYOQwHBYjsf_HfeA==/split_config.arm64_v8a.apk!/lib/arm64-v8a/libreact_codegen_safeareacontext.so using class loader ns clns-9 (caller=/data/app/~~ppwpBkNIyVbmjBUs_kdNDw==/app.find.mobile-lT6PufOYOQwHBYjsf_HfeA==/base.apk!classes2.dex): ok
+04-03 18:34:46.916   883   883 D nativeloader: Load /data/app/~~ppwpBkNIyVbmjBUs_kdNDw==/app.find.mobile-lT6PufOYOQwHBYjsf_HfeA==/split_config.arm64_v8a.apk!/lib/arm64-v8a/libappmodules.so using class loader ns clns-9 (caller=/data/app/~~ppwpBkNIyVbmjBUs_kdNDw==/app.find.mobile-lT6PufOYOQwHBYjsf_HfeA==/base.apk!classes2.dex): ok
+04-03 18:34:46.923   883   883 D LicenseClient: Connecting to the licensing service...
+04-03 18:34:46.931   883   883 D LicenseClient: Connected to the licensing service.
+04-03 18:34:46.932   883   929 D LicenseClient: Sending request to license reporting service...
+04-03 18:34:46.974   883   929 D LicenseClient: Request to licensing reporting service sent.
+--------- beginning of system
+04-03 18:34:49.738   883   883 D ActivityThread: app.find.mobile will use render engine as VK
+04-03 18:34:49.738   883   883 D HWUI    : HWUI - treat SMPTE_170M as sRGB
+04-03 18:34:49.739   883  1380 I DisplayManager: Choreographer implicitly registered for the refresh rate.
+04-03 18:34:49.740   883  1380 D HWUI    : CacheManager constructor. deviceInfo=(1080, 1920)
+04-03 18:34:49.740   883  1380 D vulkan  : searching for layers in '/data/app/~~ppwpBkNIyVbmjBUs_kdNDw==/app.find.mobile-lT6PufOYOQwHBYjsf_HfeA==/lib/arm64'
+04-03 18:34:49.740   883  1380 D vulkan  : searching for layers in '/data/app/~~ppwpBkNIyVbmjBUs_kdNDw==/app.find.mobile-lT6PufOYOQwHBYjsf_HfeA==/base.apk!/lib/arm64-v8a'
+04-03 18:34:49.740   883  1380 D vulkan  : searching for layers in '/data/app/~~ppwpBkNIyVbmjBUs_kdNDw==/app.find.mobile-lT6PufOYOQwHBYjsf_HfeA==/split_config.arm64_v8a.apk!/lib/arm64-v8a'
+04-03 18:34:49.741   883  1380 D vulkan  : searching for layers in '/data/app/~~ppwpBkNIyVbmjBUs_kdNDw==/app.find.mobile-lT6PufOYOQwHBYjsf_HfeA==/split_config.en.apk!/lib/arm64-v8a'
+04-03 18:34:49.741   883  1380 D vulkan  : searching for layers in '/data/app/~~ppwpBkNIyVbmjBUs_kdNDw==/app.find.mobile-lT6PufOYOQwHBYjsf_HfeA==/split_config.xxhdpi.apk!/lib/arm64-v8a'
+04-03 18:34:49.745   883  1380 E Adreno-AppProfiles: QSPM AIDL service doesn't exist
+04-03 18:34:49.745   883  1380 I AdrenoVK-0: ===== BEGIN DUMP OF OVERRIDDEN SETTINGS =====
+04-03 18:34:49.745   883  1380 I AdrenoVK-0: ===== END DUMP OF OVERRIDDEN SETTINGS =====
+04-03 18:34:49.753   883  1380 I AdrenoVK-0: QUALCOMM build          : c81b28e1a5, I5a61fcf667
+04-03 18:34:49.753   883  1380 I AdrenoVK-0: Build Date              : 06/20/25
+04-03 18:34:49.753   883  1380 I AdrenoVK-0: Shader Compiler Version : E031.45.02.26
+04-03 18:34:49.753   883  1380 I AdrenoVK-0: Local Branch            : 
+04-03 18:34:49.753   883  1380 I AdrenoVK-0: Remote Branch           : refs/tags/AU_LINUX_ANDROID_LA.VENDOR.14.3.0.11.00.00.973.948
+04-03 18:34:49.753   883  1380 I AdrenoVK-0: Remote Branch           : NONE
+04-03 18:34:49.753   883  1380 I AdrenoVK-0: Reconstruct Branch      : NOTHING
+04-03 18:34:49.753   883  1380 I AdrenoVK-0: Build Config            : S P 16.1.2 AArch64
+04-03 18:34:49.753   883  1380 I AdrenoVK-0: Driver Path             : /vendor/lib64/hw/vulkan.adreno.so
+04-03 18:34:49.753   883  1380 I AdrenoVK-0: Driver Version          : 0762.39
+04-03 18:34:49.753   883  1380 I AdrenoVK-0: PFP                     : 0x01520181
+04-03 18:34:49.753   883  1380 I AdrenoVK-0: ME                      : 0x01520023
+04-03 18:34:49.753   883  1380 I AdrenoVK-0: Application Name    : android framework
+04-03 18:34:49.753   883  1380 I AdrenoVK-0: Application Version : 0x00000000
+04-03 18:34:49.753   883  1380 I AdrenoVK-0: Engine Name         : android framework
+04-03 18:34:49.753   883  1380 I AdrenoVK-0: Engine Version      : 0x00000000
+04-03 18:34:49.753   883  1380 I AdrenoVK-0: Api Version         : 0x00401000
+04-03 18:34:49.756   883   883 D AppCompatDelegate: Checking for metadata for AppLocalesMetadataHolderService : Service not found
+04-03 18:34:49.763   883   883 E ashmem  : Pinning is deprecated since Android Q. Please use trim or other methods.
+04-03 18:34:49.776   883   883 D CompatChangeReporter: Compat change id reported: 377864165; UID 10606; state: ENABLED
+04-03 18:34:49.776   883   883 D DesktopModeFlags: Toggle override initialized to: OVERRIDE_UNSET
+04-03 18:34:49.777   883   883 I DecorView: setWindowBackground: isPopOver=false color=fffafafa d=android.graphics.drawable.ColorDrawable@7716cf1
+04-03 18:34:49.786   883   883 W unknown:BridgelessReact: ReactHost{0}.startSurface(surfaceId = 0): Schedule
+04-03 18:34:49.786   883   883 W unknown:BridgelessReact: ReactHost{0}.attachSurface(surfaceId = 0)
+04-03 18:34:49.786   883  1388 W unknown:BridgelessReact: ReactHost{0}.getOrCreateReactInstanceTask()
+04-03 18:34:49.786   883  1388 W unknown:BridgelessReact: ReactHost{0}.getOrCreateReactInstanceTask(): Start
+04-03 18:34:49.786   883  1388 W unknown:BridgelessReact: ReactHost{0}.getJSBundleLoader()
+04-03 18:34:49.786   883  1388 W unknown:BridgelessReact: ReactHost{0}.getOrCreateReactInstanceTask(): Creating BridgelessReactContext
+04-03 18:34:49.787   883  1388 W unknown:BridgelessReact: ReactHost{0}.getOrCreateReactInstanceTask(): Creating ReactInstance
+04-03 18:34:49.787   883   883 W WindowOnBackDispatcher: OnBackInvokedCallback is not enabled for the application.
+04-03 18:34:49.787   883   883 W WindowOnBackDispatcher: Set 'android:enableOnBackInvokedCallback="true"' in the application manifest.
+04-03 18:34:49.789   883   883 W unknown:BridgelessReact: ReactHost{0}.onHostResume(activity)
+04-03 18:34:49.789   883   883 W unknown:BridgelessReact: ReactHost{0}.ReactContext.onHostResume()
+04-03 18:34:49.792   883  1388 D nativeloader: Load /data/app/~~ppwpBkNIyVbmjBUs_kdNDw==/app.find.mobile-lT6PufOYOQwHBYjsf_HfeA==/split_config.arm64_v8a.apk!/lib/arm64-v8a/libhermesvm.so using class loader ns clns-9 (caller=/data/app/~~ppwpBkNIyVbmjBUs_kdNDw==/app.find.mobile-lT6PufOYOQwHBYjsf_HfeA==/base.apk!classes2.dex): ok
+04-03 18:34:49.793   883   883 D ViewRootImpl: desktopMode is false
+04-03 18:34:49.794   883  1388 D nativeloader: Load /data/app/~~ppwpBkNIyVbmjBUs_kdNDw==/app.find.mobile-lT6PufOYOQwHBYjsf_HfeA==/split_config.arm64_v8a.apk!/lib/arm64-v8a/libhermestooling.so using class loader ns clns-9 (caller=/data/app/~~ppwpBkNIyVbmjBUs_kdNDw==/app.find.mobile-lT6PufOYOQwHBYjsf_HfeA==/base.apk!classes2.dex): ok
+04-03 18:34:49.794   883  1388 D jni_lib_merge: Entering merged library JNI_OnLoad.
+04-03 18:34:49.794   883  1388 D jni_lib_merge: Preparing 4 pre-merged libs (including stub)
+04-03 18:34:49.794   883  1388 D jni_lib_merge: Preparing to register libhermes_executor_so.  onload_func: 0x6de392c760
+04-03 18:34:49.794   883  1388 D jni_lib_merge: Preparing to register libhermesinstancejni_so.  onload_func: 0x6de3933dd4
+04-03 18:34:49.794   883  1388 D jni_lib_merge: Preparing to register libjsijniprofiler_so.  onload_func: 0x6de39345c0
+04-03 18:34:49.794   883  1388 D jni_lib_merge: About to register 3 actual methods.
+04-03 18:34:49.794   883   883 I ViewRootImpl: dVRR is disabled
+04-03 18:34:49.795   883   883 D HardwareRenderer: onDisplayChanged. displayId=0 current wxh=1440x3120 mLargest wxh=0x0
+04-03 18:34:49.795   883   883 D HardwareRenderer: Set largestWidth and largestHeight as logical resolution. (1440x3120)
+04-03 18:34:49.795   883  1380 D HWUI    : setMaxSurfaceArea requested wxh=(1440,3120) requestedSurfaceArea(4492800) mMaxSurfaceArea(2073600)
+04-03 18:34:49.795   883  1380 D NativeCustomFrequencyManager: [NativeCFMS] BpCustomFrequencyManager::BpCustomFrequencyManager()
+04-03 18:34:49.798   883   883 D InputTransport: Input channel constructed: 'e11e2d7', fd=123
+04-03 18:34:49.798   883   883 I InsetsController: onStateChanged: host=app.find.mobile/app.find.mobile.MainActivity, from=android.view.ViewRootImpl.onInsetsStateChanged:3026, state=InsetsState: {mDisplayFrame=Rect(0, 0 - 1440, 3120), mDisplayCutout=DisplayCutout{insets=Rect(0, 112 - 0, 0) waterfall=Insets{left=0, top=0, right=0, bottom=0} boundingRect={Bounds=[Rect(0, 0 - 0, 0), Rect(686, 0 - 754, 112), Rect(0, 0 - 0, 0), Rect(0, 0 - 0, 0)]} cutoutPathParserInfo={CutoutPathParserInfo{displayWidth=1440 displayHeight=3120 physicalDisplayWidth=1440 physicalDisplayHeight=3120 density={3.75} cutoutSpec={M 0,0 H -9.066666666666667 V 29.86666666666667 H 9.066666666666667 V 0 H 0 Z @dp} rotation={0} scale={1.0} physicalPixelDisplaySizeRatio={1.0}}} sideOverrides={}}, mRoundedCorners=RoundedCorners{[RoundedCorner{position=TopLeft, radius=7, center=Point(7, 7)}, RoundedCorner{position=TopRight, radius=7, center=Point(1433, 7)}, RoundedCorner{position=BottomRight, radius=7, center=Point(1433, 3113)}, RoundedCorner{position=BottomLeft, radius=7, center=Point(7, 3113)}]}  mRoundedCornerFrame=Rect(0, 0 - 1440, 3120), mPrivacyIndicatorBounds=PrivacyIndicatorBounds {static bounds=Rect(1286, 0 - 1440, 113) rotation=0}, mDisplayShape=DisplayShape{ spec=1406003047 displayWidth=1440 displayHeight=3120 physicalPixelDisplaySizeRatio=1.0 rotation=0 offsetX=0 offsetY=0 scale=1.0}, mSources= { InsetsSource: {3 mType=ime mFrame=[0,0][0,0] mVisible=false mFlags= mSideHint=NONE mBoundingRects=null}, InsetsSource: {27 mType=displayCutout mFrame=[0,0][1440,112] mVisible=true mFlags= mSideHint=TOP mBoundingRects=null}, InsetsSource: {25050001 mType=navigationBars mFrame=[0,3067][1440,3120] mVisible=true mFlags=SUPPRESS_SCRIM mSideHint=BOTTOM mBoundingRects=null}, InsetsSource: {25050004 mType=systemGestures mFrame=[0,0][105,3120] mVisible=true mFlags= mSideHint=LEFT mBoundingRects=null}, InsetsSource: {25050005 mType=mandatorySystemGestures mFrame=[0,3008][1440,3120] mVisible=true mFlags= mSideHint=BOTTOM mBoundingRects=null}, InsetsSource: {25050006 mType=tappableElement mFrame=[0,0][0,0] mVisible=true mFlags= mSideHint=NONE mBoundingRects=null}, InsetsSource: {25050024 mType=systemGestures mFrame=[1335,0][1440,3120] mVisible=true mFlags= mSideHint=RIGHT mBoundingRects=null}, InsetsSource: {51e90000 mType=statusBars mFrame=[0,0][1440,113] mVisible=true mFlags= mSideHint=TOP mBoundingRects=null}, InsetsSource: {51e90005 mType=mandatorySystemGestures mFrame=[0,0][1440,154] mVisible=true mFlags= mSideHint=TOP mBoundingRects=null}, InsetsSource: {51e90006 mType=tappableElement mFrame=[0,0][1440,113] mVisible=true mFlags= mSideHint=TOP mBoundingRects=null} }
+04-03 18:34:49.799   883   883 I VRI[MainActivity]@d1d1b17: synced displayState. AttachInfo displayState=2
+04-03 18:34:49.799   883   883 I VRI[MainActivity]@d1d1b17: setView = com.android.internal.policy.DecorView@c4aee46 IsHRR=false mFlingFrameRateChange=0 TM=true
+04-03 18:34:49.799   883   883 I IDS_TAG : Starting IDS observe window
+04-03 18:34:49.799   883   883 I IDS_TAG : Getting Shared Preference for app.find.mobile.MainApplication@8a9c050 uid = 10606
+04-03 18:34:49.800   883   883 I IDS_TAG : App app.find.mobile.MainApplication@8a9c050 has not finished training
+04-03 18:34:49.801   883  1380 D HWUI    : HWUI - treat SMPTE_170M as sRGB
+04-03 18:34:49.801   883   883 I IDS_TAG : Closing IDS observe window
+04-03 18:34:49.801   883   883 I IDS_TAG : Getting Shared Preference for app.find.mobile.MainApplication@8a9c050 uid = 10606
+04-03 18:34:49.801   883   883 I IDS_TAG : IDS count updated to 2 for app.find.mobile.MainApplication@8a9c050
+04-03 18:34:49.805   883   883 E app.find.mobile: Unable to open libpenguin.so: dlopen failed: library "libpenguin.so" not found.
+04-03 18:34:49.805   883   883 W libc    : Access denied finding property "vendor.display.enable_optimal_refresh_rate"
+04-03 18:34:49.805   883   883 I BufferQueueProducer: [](id:37300000000,api:0,p:471527056,c:883) setDequeueTimeout:2077252342
+04-03 18:34:49.805   883   883 I BLASTBufferQueue_Java: new BLASTBufferQueue, mName= VRI[MainActivity]@d1d1b17 mNativeObject= 0xb400006ebc1d13a0 caller= android.view.ViewRootImpl.updateBlastSurfaceIfNeeded:3585 android.view.ViewRootImpl.relayoutWindow:11685 android.view.ViewRootImpl.performTraversals:4804 android.view.ViewRootImpl.doTraversal:3924 android.view.ViewRootImpl$TraversalRunnable.run:12903 android.view.Choreographer$CallbackRecord.run:1901 android.view.Choreographer$CallbackRecord.run:1910 android.view.Choreographer.doCallbacks:1367 android.view.Choreographer.doFrame:1292 android.view.Choreographer$FrameDisplayEventReceiver.run:1870 
+04-03 18:34:49.805   883   883 I BLASTBufferQueue_Java: update, w= 1440 h= 3120 mName = VRI[MainActivity]@d1d1b17 mNativeObject= 0xb400006ebc1d13a0 sc.mNativeObject= 0xb400006e6c199210 format= -1 caller= android.view.ViewRootImpl.updateBlastSurfaceIfNeeded:3590 android.view.ViewRootImpl.relayoutWindow:11685 android.view.ViewRootImpl.performTraversals:4804 android.view.ViewRootImpl.doTraversal:3924 android.view.ViewRootImpl$TraversalRunnable.run:12903 android.view.Choreographer$CallbackRecord.run:1901 
+04-03 18:34:49.805   883   883 W libc    : Access denied finding property "vendor.display.enable_optimal_refresh_rate"
+04-03 18:34:49.806   883   883 I VRI[MainActivity]@d1d1b17: Relayout returned: old=(0,0,1440,3120) new=(0,0,1440,3120) relayoutAsync=false req=(1440,3120)0 dur=3 res=0x3 s={true 0xb40000702c1af8f0} ch=true seqId=0
+04-03 18:34:49.806   883   883 I VRI[MainActivity]@d1d1b17: performConfigurationChange setNightDimText nightDimLevel=0
+04-03 18:34:49.806   883   883 D VRI[MainActivity]@d1d1b17: mThreadedRenderer.initialize() mSurface={isValid=true 0xb40000702c1af8f0} hwInitialized=true
+04-03 18:34:49.806   883   883 D VRI[MainActivity]@d1d1b17: reportNextDraw android.view.ViewRootImpl.performTraversals:5443 android.view.ViewRootImpl.doTraversal:3924 android.view.ViewRootImpl$TraversalRunnable.run:12903 android.view.Choreographer$CallbackRecord.run:1901 android.view.Choreographer$CallbackRecord.run:1910 
+04-03 18:34:49.806   883   883 D VRI[MainActivity]@d1d1b17: Canceling draw. cancelDueToPreDrawListener=true cancelDueToSync=false
+04-03 18:34:49.819   883  1388 I ExpoModulesCore: Γ£à AppContext was initialized
+04-03 18:34:49.824   883   883 I InsetsSourceConsumer: applyRequestedVisibilityToControl: visible=true, type=statusBars, host=app.find.mobile/app.find.mobile.MainActivity
+04-03 18:34:49.824   883   883 I InsetsSourceConsumer: applyRequestedVisibilityToControl: visible=true, type=navigationBars, host=app.find.mobile/app.find.mobile.MainActivity
+04-03 18:34:49.831   883  1388 W unknown:BridgelessReact: ReactHost{0}.getOrCreateReactInstanceTask(): Loading JS Bundle
+04-03 18:34:49.831   883  1388 W unknown:BridgelessReact: ReactHost{0}.getOrCreateReactInstanceTask(): DevSupportManager.onNewReactContextCreated()
+04-03 18:34:49.831   883  1388 W unknown:BridgelessReact: ReactHost{0}.startSurface(surfaceId = 0): Execute
+04-03 18:34:49.832   883   883 W unknown:BridgelessReact: ReactHost{0}.ReactContext.onHostResume()
+04-03 18:34:49.832   883   883 W unknown:BridgelessReact: ReactHost{0}.getOrCreateReactInstanceTask(): Executing ReactInstanceEventListeners
+04-03 18:34:49.842   883  1389 D nativeloader: Load /data/app/~~ppwpBkNIyVbmjBUs_kdNDw==/app.find.mobile-lT6PufOYOQwHBYjsf_HfeA==/split_config.arm64_v8a.apk!/lib/arm64-v8a/libworklets.so using class loader ns clns-9 (caller=/data/app/~~ppwpBkNIyVbmjBUs_kdNDw==/app.find.mobile-lT6PufOYOQwHBYjsf_HfeA==/base.apk!classes2.dex): ok
+04-03 18:34:49.843   883  1389 D nativeloader: Load /data/app/~~ppwpBkNIyVbmjBUs_kdNDw==/app.find.mobile-lT6PufOYOQwHBYjsf_HfeA==/split_config.arm64_v8a.apk!/lib/arm64-v8a/libexpo-modules-core.so using class loader ns clns-9 (caller=/data/app/~~ppwpBkNIyVbmjBUs_kdNDw==/app.find.mobile-lT6PufOYOQwHBYjsf_HfeA==/base.apk!classes2.dex): ok
+04-03 18:34:49.844   883  1389 W BridgelessReactContext: [WARNING] Bridgeless doesn't support CatalystInstance. Accessing an API that's not part of the new architecture is not encouraged usage.
+04-03 18:34:49.846   883  1389 I ExpoModulesCore: Γ£à JSI interop was installed
+04-03 18:34:49.848   883  1389 I ExpoModulesCore: Γ£à Constants were exported
+04-03 18:34:49.856   883  1389 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.th3rdwave.safeareacontext.SafeAreaProviderManager
+04-03 18:34:49.857   883  1389 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.facebook.react.uimanager.LayoutShadowNode
+04-03 18:34:49.857   883  1389 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.swmansion.rnscreens.SearchBarManager
+04-03 18:34:49.857   883  1389 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.swmansion.rnscreens.ScreenFooterManager
+04-03 18:34:49.858   883  1389 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.swmansion.rnscreens.gamma.tabs.TabScreenViewManager
+04-03 18:34:49.858   883  1389 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class expo.modules.kotlin.views.GroupViewManagerWrapper
+04-03 18:34:49.858   883  1389 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.swmansion.rnscreens.ScreenContainerViewManager
+04-03 18:34:49.859   883  1389 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.swmansion.rnscreens.gamma.tabs.TabsHostViewManager
+04-03 18:34:49.859   883  1389 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.reactnativecommunity.webview.RNCWebViewManager
+04-03 18:34:49.860   883  1389 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.swmansion.rnscreens.ModalScreenViewManager
+04-03 18:34:49.860   883  1389 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.swmansion.rnscreens.ScreenStackHeaderConfigViewManager
+04-03 18:34:49.860   883  1389 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.swmansion.rnscreens.ScreenContentWrapperManager
+04-03 18:34:49.860   883  1389 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.th3rdwave.safeareacontext.SafeAreaViewManager
+04-03 18:34:49.861   883  1389 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.th3rdwave.safeareacontext.SafeAreaViewShadowNode
+04-03 18:34:49.861   883  1389 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.swmansion.rnscreens.safearea.SafeAreaViewManager
+04-03 18:34:49.861   883  1389 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.swmansion.rnscreens.safearea.paper.SafeAreaViewShadowNode
+04-03 18:34:49.861   883  1389 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.swmansion.rnscreens.ScreenViewManager
+04-03 18:34:49.861   883  1389 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.swmansion.rnscreens.gamma.stack.host.StackHostViewManager
+04-03 18:34:49.861   883  1389 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.swmansion.rnscreens.ScreenStackHeaderSubviewManager
+04-03 18:34:49.861   883  1389 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.swmansion.rnscreens.gamma.stack.screen.StackScreenViewManager
+04-03 18:34:49.861   883  1389 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.swmansion.rnscreens.ScreenStackViewManager
+04-03 18:34:49.867   883  1389 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.swmansion.gesturehandler.react.RNGestureHandlerButtonViewManager
+04-03 18:34:49.868   883  1389 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.facebook.react.views.safeareaview.ReactSafeAreaViewManager
+04-03 18:34:49.869   883  1389 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.facebook.react.views.modal.ReactModalHostManager
+04-03 18:34:49.869   883  1389 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.facebook.react.views.text.frescosupport.FrescoBasedReactTextInlineImageViewManager
+04-03 18:34:49.869   883  1389 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.facebook.react.views.text.frescosupport.FrescoBasedReactTextInlineImageShadowNode
+04-03 18:34:49.869   883  1389 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.facebook.react.views.progressbar.ReactProgressBarViewManager
+04-03 18:34:49.870   883  1389 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.facebook.react.views.progressbar.ProgressBarShadowNode
+04-03 18:34:49.870   883  1389 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.facebook.react.views.scroll.ReactHorizontalScrollViewManager
+04-03 18:34:49.871   883  1389 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.facebook.react.views.image.ReactImageManager
+04-03 18:34:49.871   883  1389 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.facebook.react.views.text.ReactTextViewManager
+04-03 18:34:49.872   883  1389 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.facebook.react.views.text.ReactTextShadowNode
+04-03 18:34:49.872   883  1389 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.facebook.react.views.scroll.ReactHorizontalScrollContainerViewManager
+04-03 18:34:49.873   883  1389 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.facebook.react.views.unimplementedview.ReactUnimplementedViewManager
+04-03 18:34:49.873   883  1389 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.facebook.react.views.scroll.ReactScrollViewManager
+04-03 18:34:49.874   883  1389 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.facebook.react.views.view.ReactViewManager
+04-03 18:34:49.874   883  1389 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.facebook.react.views.drawer.ReactDrawerLayoutManager
+04-03 18:34:49.875   883  1389 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.facebook.react.views.switchview.ReactSwitchManager
+04-03 18:34:49.875   883  1389 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.facebook.react.views.switchview.ReactSwitchShadowNode
+04-03 18:34:49.875   883  1389 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.facebook.react.views.swiperefresh.SwipeRefreshLayoutManager
+04-03 18:34:49.876   883  1389 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.facebook.react.views.textinput.ReactTextInputManager
+04-03 18:34:49.877   883  1389 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.facebook.react.views.textinput.ReactTextInputShadowNode
+04-03 18:34:49.877   883  1389 W unknown:ViewManagerPropertyUpdater: Could not find generated setter for class com.swmansion.gesturehandler.react.RNGestureHandlerRootViewManager
+04-03 18:34:49.898   883  1389 D nativeloader: Load /data/app/~~ppwpBkNIyVbmjBUs_kdNDw==/app.find.mobile-lT6PufOYOQwHBYjsf_HfeA==/split_config.arm64_v8a.apk!/lib/arm64-v8a/librnscreens.so using class loader ns clns-9 (caller=/data/app/~~ppwpBkNIyVbmjBUs_kdNDw==/app.find.mobile-lT6PufOYOQwHBYjsf_HfeA==/base.apk!classes3.dex): ok
+04-03 18:34:49.900   883  1389 I ReactNativeJS: Running "main"
+04-03 18:34:49.914   883  1389 D nativeloader: Load /data/app/~~ppwpBkNIyVbmjBUs_kdNDw==/app.find.mobile-lT6PufOYOQwHBYjsf_HfeA==/split_config.arm64_v8a.apk!/lib/arm64-v8a/libreanimated.so using class loader ns clns-9 (caller=/data/app/~~ppwpBkNIyVbmjBUs_kdNDw==/app.find.mobile-lT6PufOYOQwHBYjsf_HfeA==/base.apk!classes2.dex): ok
+04-03 18:34:49.975   883   883 D VRI[MainActivity]@d1d1b17: Setup new sync=wmsSync-VRI[MainActivity]@d1d1b17#0
+04-03 18:34:49.975   883   883 I VRI[MainActivity]@d1d1b17: Creating new active sync group VRI[MainActivity]@d1d1b17#1
+04-03 18:34:49.976   883   883 D VRI[MainActivity]@d1d1b17: Draw frame after cancel
+04-03 18:34:49.976   883   883 D VRI[MainActivity]@d1d1b17: registerCallbacksForSync syncBuffer=false
+04-03 18:34:49.976   883  1393 D VRI[MainActivity]@d1d1b17: Received frameDrawingCallback syncResult=0 frameNum=1.
+04-03 18:34:49.976   883  1393 I VRI[MainActivity]@d1d1b17: mWNT: t=0xb400006f5c1c4210 mBlastBufferQueue=0xb400006ebc1d13a0 fn= 1 HdrRenderState mRenderHdrSdrRatio=1.0 caller= android.view.ViewRootImpl$12.onFrameDraw:15441 android.view.ThreadedRenderer$1.onFrameDraw:718 <bottom of call stack> 
+04-03 18:34:49.976   883  1393 I VRI[MainActivity]@d1d1b17: Setting up sync and frameCommitCallback
+04-03 18:34:49.982   883  1380 I AdrenoUtils: <ReadGpuID:357>: Reading chip ID through GSL
+04-03 18:34:49.982   883  1380 W qdgralloc: getInterlacedFlag: getMetaData returned 3, defaulting to interlaced_flag = 0
+04-03 18:34:49.984   883  1380 I BLASTBufferQueue: [VRI[MainActivity]@d1d1b17#0](f:0,a:0,s:0) onFrameAvailable the first frame is available
+04-03 18:34:49.984   883  1380 I SurfaceComposerClient: apply transaction with the first frame. layerId: 32977, bufferData(ID: 3792456122371, frameNumber: 1)
+04-03 18:34:49.984   883  1380 I VRI[MainActivity]@d1d1b17: Received frameCommittedCallback lastAttemptedDrawFrameNum=1 didProduceBuffer=true
+04-03 18:34:49.984   883  1380 D HWUI    : CFMS:: SetUp Pid : 883    Tid : 1380
+04-03 18:34:49.985   883   883 D VRI[MainActivity]@d1d1b17: reportDrawFinished seqId=0
+04-03 18:34:50.002   883  1380 W qdgralloc: getInterlacedFlag: getMetaData returned 3, defaulting to interlaced_flag = 0
+04-03 18:34:50.002   883   883 D VRI[MainActivity]@d1d1b17: mThreadedRenderer.initializeIfNeeded()#2 mSurface={isValid=true 0xb40000702c1af8f0}
+04-03 18:34:50.003   883   883 D InputMethodManagerUtils: startInputInner - Id : 0
+04-03 18:34:50.003   883   883 I InputMethodManager: startInputInner - IInputMethodManagerGlobalInvoker.startInputOrWindowGainedFocus
+04-03 18:34:50.004   883   883 I InputMethodManager: handleMessage: setImeVisibility visible=false
+04-03 18:34:50.004   883   883 D InsetsController: hide(ime(), fromIme=false)
+04-03 18:34:50.004   883   883 I ImeTracker: app.find.mobile:d96ccc3d: onCancelled at PHASE_CLIENT_ALREADY_HIDDEN
+04-03 18:34:50.020   883  1401 D InputTransport: Input channel constructed: 'ClientS', fd=154
+04-03 18:34:50.020   883  1471 I WebViewFactory: Loading com.google.android.webview version 146.0.7680.164 (code 768016403)
+04-03 18:34:50.021   883  1471 V ResourcesManager: The following library key has been added: ResourcesKey{ mHash=19d05327 mResDir=null mSplitDirs=[] mOverlayDirs=[] mLibDirs=[/data/app/~~WzcEcfzd3ulsdSoVvfcD2Q==/com.google.android.webview-JwsWOs6cABI_U3MWvRvatQ==/base.apk,/system/framework/android.test.base.jar,/system_ext/framework/androidx.window.extensions.jar] mDisplayId=0 mOverrideConfig=v36 mCompatInfo={450dpi always-compat} mLoaders=[]}
+04-03 18:34:50.022   883  1471 D ApplicationLoaders: Returning zygote-cached class loader: /system/framework/android.test.base.jar
+04-03 18:34:50.022   883  1471 D ApplicationLoaders: Returning zygote-cached class loader: /system_ext/framework/androidx.window.extensions.jar
+04-03 18:34:50.024   883  1471 D nativeloader: Configuring clns-10 for other apk /data/app/~~WzcEcfzd3ulsdSoVvfcD2Q==/com.google.android.webview-JwsWOs6cABI_U3MWvRvatQ==/base.apk. target_sdk_version=36, uses_libraries=, library_path=/data/app/~~WzcEcfzd3ulsdSoVvfcD2Q==/com.google.android.webview-JwsWOs6cABI_U3MWvRvatQ==/lib/arm64:/data/app/~~WzcEcfzd3ulsdSoVvfcD2Q==/com.google.android.webview-JwsWOs6cABI_U3MWvRvatQ==/base.apk!/lib/arm64-v8a, permitted_path=/data:/mnt/expand
+04-03 18:34:50.031   883  1389 I ReactNativeJS: '[AUTH] Render state:', { isLoading: true,
+04-03 18:34:50.031   883  1389 I ReactNativeJS:   isAuthenticated: false,
+04-03 18:34:50.031   883  1389 I ReactNativeJS:   needsOnboarding: false,
+04-03 18:34:50.031   883  1389 I ReactNativeJS:   hasProfile: false,
+04-03 18:34:50.031   883  1389 I ReactNativeJS:   profileOnboarding: undefined,
+04-03 18:34:50.031   883  1389 I ReactNativeJS:   onboardingRef: false }
+04-03 18:34:50.033   883  1471 I cr_WVCFactoryProvider: version=146.0.7680.164 (768016403) minSdkVersion=29 multiprocess=true packageId=2 splits=config.arm64_v8a,config.en,config.xxhdpi
+04-03 18:34:50.034   883  1380 W qdgralloc: getInterlacedFlag: getMetaData returned 3, defaulting to interlaced_flag = 0
+04-03 18:34:50.035   883  1471 D nativeloader: Load /data/app/~~WzcEcfzd3ulsdSoVvfcD2Q==/com.google.android.webview-JwsWOs6cABI_U3MWvRvatQ==/base.apk!/lib/arm64-v8a/libwebviewchromium.so using class loader ns clns-10 (caller=/data/app/~~WzcEcfzd3ulsdSoVvfcD2Q==/com.google.android.webview-JwsWOs6cABI_U3MWvRvatQ==/base.apk): ok
+04-03 18:34:50.037   883  1471 D nativeloader: Load /system/lib64/libwebviewchromium_plat_support.so using class loader ns clns-10 (caller=/data/app/~~WzcEcfzd3ulsdSoVvfcD2Q==/com.google.android.webview-JwsWOs6cABI_U3MWvRvatQ==/base.apk): ok
+04-03 18:34:50.038   883  1491 I chromium: [0403/183450.038572:INFO:android_webview/browser/variations/variations_seed_loader.cc:67] Failed to open file for reading.: No such file or directory (2)
+04-03 18:34:50.046   883  1471 I cr_LibraryLoader: Successfully loaded native library
+04-03 18:34:50.046   883  1471 I cr_CachingUmaRecorder: Flushed 18 samples from 18 histograms, 0 samples were dropped.
+04-03 18:34:50.049   883  1380 W qdgralloc: getInterlacedFlag: getMetaData returned 3, defaulting to interlaced_flag = 0
+04-03 18:34:50.067   883   883 W [RNScreens]: backTitleFontFamily prop is not available on Android
+04-03 18:34:50.067   883   883 W [RNScreens]: disableBackButtonMenu prop is not available on Android
+04-03 18:34:50.067   883   883 W [RNScreens]: backTitleVisible prop is not available on Android
+04-03 18:34:50.067   883   883 W [RNScreens]: topInsetEnabled prop is not available on Android
+04-03 18:34:50.067   883   883 W [RNScreens]: largeTitleHideShadow prop is not available on Android
+04-03 18:34:50.067   883   883 W [RNScreens]: largeTitleFontWeight prop is not available on Android
+04-03 18:34:50.067   883   883 W [RNScreens]: userInterfaceStyle prop is not available on Android
+04-03 18:34:50.067   883   883 W [RNScreens]: largeTitleFontFamily prop is not available on Android
+04-03 18:34:50.069   883  1389 I ReactNativeJS: '[ROUTE] useProtectedRoute:', { isLoading: true,
+04-03 18:34:50.069   883  1389 I ReactNativeJS:   isAuthenticated: false,
+04-03 18:34:50.069   883  1389 I ReactNativeJS:   needsOnboarding: false,
+04-03 18:34:50.069   883  1389 I ReactNativeJS:   segments: '' }
+04-03 18:34:50.069   883  1389 I ReactNativeJS: [AUTH] Init: fetching session...
+04-03 18:34:50.079   883  1389 I ReactNativeJS: '[ROUTE] useProtectedRoute:', { isLoading: true,
+04-03 18:34:50.079   883  1389 I ReactNativeJS:   isAuthenticated: false,
+04-03 18:34:50.079   883  1389 I ReactNativeJS:   needsOnboarding: false,
+04-03 18:34:50.079   883  1389 I ReactNativeJS:   segments: '(tabs)' }
+04-03 18:34:50.083   883   883 I ReactNative: [GESTURE HANDLER] Initialize gesture handler for root view com.facebook.react.runtime.ReactSurfaceView{8bbd0c1 V.E...... .......D 0,0-1440,3120 #1}
+04-03 18:34:50.089   883  1518 D nativeloader: Load /data/app/~~ppwpBkNIyVbmjBUs_kdNDw==/app.find.mobile-lT6PufOYOQwHBYjsf_HfeA==/split_config.arm64_v8a.apk!/lib/arm64-v8a/libimagepipeline.so using class loader ns clns-9 (caller=/data/app/~~ppwpBkNIyVbmjBUs_kdNDw==/app.find.mobile-lT6PufOYOQwHBYjsf_HfeA==/base.apk!classes2.dex): ok
+04-03 18:34:50.097   883  1518 I Kumiho-Kumiho: getPackageName: app.find.mobile
+04-03 18:34:50.098   883  1521 I Kumiho-Kumiho: getPackageName: app.find.mobile
+04-03 18:34:50.099   883  1521 I Kumiho-Kumiho: getPackageName: app.find.mobile
+04-03 18:34:50.109   883   883 D ScrollView: initGoToTop
+04-03 18:34:50.114   883  1389 D nativeloader: Load /data/app/~~ppwpBkNIyVbmjBUs_kdNDw==/app.find.mobile-lT6PufOYOQwHBYjsf_HfeA==/split_config.arm64_v8a.apk!/lib/arm64-v8a/libgesturehandler.so using class loader ns clns-9 (caller=/data/app/~~ppwpBkNIyVbmjBUs_kdNDw==/app.find.mobile-lT6PufOYOQwHBYjsf_HfeA==/base.apk!classes2.dex): ok
+04-03 18:34:50.114   883  1389 D jni_lib_merge: Entering merged library JNI_OnLoad.
+04-03 18:34:50.114   883  1389 D jni_lib_merge: Preparing 12 pre-merged libs (including stub)
+04-03 18:34:50.114   883  1389 D jni_lib_merge: Preparing to register libfabricjni_so.  onload_func: 0x6d854757f8
+04-03 18:34:50.114   883  1389 D jni_lib_merge: Preparing to register libreact_devsupportjni_so.  onload_func: 0x6d8552fa7c
+04-03 18:34:50.114   883  1389 D jni_lib_merge: Preparing to register libreact_featureflagsjni_so.  onload_func: 0x6d85549518
+04-03 18:34:50.114   883  1389 D jni_lib_merge: Preparing to register libreact_newarchdefaults_so.  onload_func: 0x6d8558a1f8
+04-03 18:34:50.114   883  1389 D jni_lib_merge: Preparing to register libreactnativeblob_so.  onload_func: 0x6d85629c88
+04-03 18:34:50.114   883  1389 D jni_lib_merge: Preparing to register libreactnativejni_so.  onload_func: 0x6d85640548
+04-03 18:34:50.114   883  1389 D jni_lib_merge: Preparing to register libreactnativejni_common_so.  onload_func: 0x6d85646e24
+04-03 18:34:50.114   883  1389 D jni_lib_merge: Preparing to register librninstance_so.  onload_func: 0x6d85660c50
+04-03 18:34:50.114   883  1389 D jni_lib_merge: Preparing to register libturbomodulejsijni_so.  onload_func: 0x6d85709e38
+04-03 18:34:50.114   883  1389 D jni_lib_merge: Preparing to register libuimanagerjni_so.  onload_func: 0x6d85711330
+04-03 18:34:50.114   883  1389 D jni_lib_merge: Preparing to register libyoga_so.  onload_func: 0x6d857188f4
+04-03 18:34:50.114   883  1389 D jni_lib_merge: About to register 11 actual methods.
+04-03 18:34:50.788   883  1389 I ReactNativeJS: '[AUTH] onAuthStateChange event:', 'TOKEN_REFRESHED', 'hasUser:', true
+04-03 18:34:50.788   883  1389 I ReactNativeJS: '[AUTH] fetchProfile called for:', '3745fc62-b3a5-46d2-9ea7-c275f71b2071', 'onboardingCompleteRef:', false
+04-03 18:34:50.789   883  1389 I ReactNativeJS: '[AUTH] Render state:', { isLoading: true,
+04-03 18:34:50.789   883  1389 I ReactNativeJS:   isAuthenticated: true,
+04-03 18:34:50.789   883  1389 I ReactNativeJS:   needsOnboarding: true,
+04-03 18:34:50.789   883  1389 I ReactNativeJS:   hasProfile: false,
+04-03 18:34:50.789   883  1389 I ReactNativeJS:   profileOnboarding: undefined,
+04-03 18:34:50.789   883  1389 I ReactNativeJS:   onboardingRef: false }
+04-03 18:34:50.823   883  1389 I ReactNativeJS: '[ROUTE] useProtectedRoute:', { isLoading: true,
+04-03 18:34:50.823   883  1389 I ReactNativeJS:   isAuthenticated: true,
+04-03 18:34:50.823   883  1389 I ReactNativeJS:   needsOnboarding: true,
+04-03 18:34:50.823   883  1389 I ReactNativeJS:   segments: '(tabs)' }
+04-03 18:34:52.648   883  1544 D ProfileInstaller: Skipping profile installation for app.find.mobile
+04-03 18:35:01.458   883   888 W app.find.mobile: userfaultfd: MOVE ioctl seems unsupported: Connection timed out
+04-03 18:35:45.016   883   883 I VRI[MainActivity]@d1d1b17: ViewPostIme pointer 0
+04-03 18:35:45.019   883   883 I VRI[MainActivity]@d1d1b17: call setFrameRateCategory for touch hint category=high hint, reason=touch, vri=VRI[MainActivity]@d1d1b17
+04-03 18:35:45.091   883   883 W unknown:ReactNative: Can't cancel already finished gesture. Is a child View trying to start a gesture from an UP/CANCEL event?
+04-03 18:35:45.159   883   883 I ImeFocusController: onPreWindowFocus: skipped hasWindowFocus=false mHasImeFocus=true
+04-03 18:35:45.159   883   883 I ImeFocusController: onPostWindowFocus: skipped hasWindowFocus=false mHasImeFocus=true
+04-03 18:35:45.845   883   883 W unknown:BridgelessReact: ReactHost{0}.onUserLeaveHint(activity)
+04-03 18:35:45.846   883   883 W unknown:BridgelessReact: ReactHost{0}.onHostPause(activity)
+04-03 18:35:45.846   883   883 W unknown:BridgelessReact: ReactHost{0}.ReactContext.onHostPause()
+04-03 18:35:45.973   883   883 I VRI[MainActivity]@d1d1b17: handleAppVisibility mAppVisible = true visible = false
+04-03 18:35:45.973   883   883 D VRI[MainActivity]@d1d1b17: visibilityChanged oldVisibility=true newVisibility=false
+04-03 18:35:45.984   883  1380 D HWUI    : CacheManager::trimMemory(20)
+04-03 18:35:45.996   883   883 I VRI[MainActivity]@d1d1b17: Relayout returned: old=(0,0,1440,3120) new=(0,0,1440,3120) relayoutAsync=false req=(1440,3120)8 dur=9 res=0x2 s={false 0x0} ch=true seqId=0
+04-03 18:35:45.997   883   883 D VRI[MainActivity]@d1d1b17: Not drawing due to not visible. Reason=!mAppVisible && !mForceDecorViewVisibility
+04-03 18:35:45.998   883  1380 D HWUI    : CacheManager::trimMemory(20)
+04-03 18:35:45.998   883   883 I VRI[MainActivity]@d1d1b17: stopped(true) old = false
+04-03 18:35:45.998   883   883 D VRI[MainActivity]@d1d1b17: WindowStopped on app.find.mobile/app.find.mobile.MainActivity set to true
+04-03 18:35:45.999   883  1380 D HWUI    : CacheManager::trimMemory(20)
+04-03 18:35:46.011   883   883 D BBA2    : setIsFg isFg = false; delayValue 3999ms
+04-03 18:35:46.016   883   883 D InputTransport: Input channel destroyed: 'ClientS', fd=154
+04-03 18:35:55.608   883   893 D Choreographer: BBA2 receive callback when in bg : 4
+04-03 18:35:55.631   883  1380 D HWUI    : CacheManager::trimMemory(40)

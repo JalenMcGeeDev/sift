@@ -2,7 +2,7 @@
 /**
  * seed-friend-find.ts
  *
- * Seeds a find into the friends flow for a specific user, matching their
+ * Seeds a find into the personal flow for a specific user, matching their
  * interests. Pulls from curated candidates or invokes the curate-finds
  * Edge Function when the pool is empty. Each run delivers a different find.
  *
@@ -208,7 +208,7 @@ async function main() {
 
   // 4. Find already-delivered find IDs so we don't repeat
   const { data: pastDeliveries } = await supabase
-    .from('friend_find_deliveries')
+    .from('personal_find_deliveries')
     .select('find_id')
     .eq('user_id', user.id);
 
@@ -330,17 +330,17 @@ async function main() {
       .eq('id', selectedFind!.candidateId);
   }
 
-  // 7. Create friend_find_delivery
+  // 7. Create personal_find_delivery
   console.log(`📬  Delivering find to ${profile.first_name}...`);
   const { error: deliveryErr } = await supabase
-    .from('friend_find_deliveries')
+    .from('personal_find_deliveries')
     .insert({
       user_id: user.id,
       find_id: find.id,
     });
 
   if (deliveryErr) throw deliveryErr;
-  console.log(`✅  Friend delivery created`);
+  console.log(`✅  Personal delivery created`);
 
   // 8. Find friends to add to the group
   let friendIds: string[] = [];
@@ -368,10 +368,10 @@ async function main() {
     console.log(`\n🙋  --solo flag: skipping friend lookup`);
   }
 
-  // 9. Create friend_group
-  console.log(`\n🏠  Creating friend group...`);
+  // 9. Create personal_group
+  console.log(`\n🏠  Creating personal group...`);
   const { data: group, error: groupErr } = await supabase
-    .from('friend_groups')
+    .from('personal_groups')
     .insert({
       find_id: find.id,
       creator_id: user.id,
@@ -380,7 +380,7 @@ async function main() {
     .single();
 
   if (groupErr) throw groupErr;
-  console.log(`✅  Friend group created: ${group.id}`);
+  console.log(`✅  Personal group created: ${group.id}`);
 
   // 10. Add members (creator + friends)
   const allMembers = [user.id, ...friendIds];
@@ -392,7 +392,7 @@ async function main() {
   }));
 
   const { error: memErr } = await supabase
-    .from('friend_group_members')
+    .from('personal_group_members')
     .insert(memberInserts);
 
   if (memErr) throw memErr;
@@ -404,13 +404,13 @@ async function main() {
       user_id: fid,
       find_id: find.id,
     }));
-    await supabase.from('friend_find_deliveries').insert(friendDeliveries);
+    await supabase.from('personal_find_deliveries').insert(friendDeliveries);
     console.log(`📬  Delivered find to ${friendIds.length} friend(s)`);
   }
 
   // 11. Summary
   console.log(`\n${'─'.repeat(50)}`);
-  console.log(`🎉  Friend find seeded successfully!\n`);
+  console.log(`🎉  Personal find seeded successfully!\n`);
   console.log(`   Find:     "${find.title}"`);
   console.log(`   Category: ${find.category}`);
   console.log(`   Source:   ${find.source_name}`);
@@ -419,7 +419,7 @@ async function main() {
   console.log(`   Members:  ${allMembers.length} (you${friendIds.length ? ' + ' + friendIds.length + ' friend(s)' : ''})`);
   console.log(`\n   Prompts:`);
   find.prompts.forEach((p: string, i: number) => console.log(`     ${i + 1}. ${p}`));
-  console.log(`\n   The find should now appear in the app's friend flow.`);
+  console.log(`\n   The find should now appear in the app's personal flow.`);
   console.log(`${'─'.repeat(50)}\n`);
 }
 

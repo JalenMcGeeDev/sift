@@ -3,11 +3,11 @@ import { ReactionBadges, ReactionPicker, ReplyPreviewBar, ReplyQuote } from '@/c
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors, { palette } from '@/constants/Colors';
 import { useAuth } from '@/lib/auth';
-import { DEMO_USER_ID, demoChatMessages, isDemoMode } from '@/lib/demo-data';
+import { DEMO_USER_ID, demoGroupMessages, isDemoMode } from '@/lib/demo-data';
 import { formatDisplayName } from '@/lib/format-name';
-import { useChatMessages, useTodayFind, useTodayGroup, useToggleChatReaction } from '@/lib/queries/finds';
+import { useGroupMessages, useTodayFind, useTodayGroup, useToggleGroupReaction } from '@/lib/queries/finds';
 import { supabase } from '@/lib/supabase';
-import type { ChatMessage, ReactionEmoji } from '@/lib/types';
+import type { GroupMessage, ReactionEmoji } from '@/lib/types';
 import { CONTENT_TYPES } from '@/lib/types';
 import { router } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
@@ -50,15 +50,15 @@ function MessageBubble({
   allMessages,
   memberNameMap,
 }: {
-  message: ChatMessage;
+  message: GroupMessage;
   isOwn: boolean;
   memberName: string;
   memberAvatarUrl: string | null;
   colors: Record<string, string>;
-  onDoubleTap: (msg: ChatMessage) => void;
-  onLongPress: (msg: ChatMessage) => void;
+  onDoubleTap: (msg: GroupMessage) => void;
+  onLongPress: (msg: GroupMessage) => void;
   onToggleReaction: (messageId: string, emoji: ReactionEmoji) => void;
-  allMessages: ChatMessage[];
+  allMessages: GroupMessage[];
   memberNameMap: Record<string, string>;
 }) {
   const replyParent = message.reply_to ?? (message.reply_to_id ? allMessages.find((m) => m.id === message.reply_to_id) : null);
@@ -138,9 +138,9 @@ export default function ChatScreen() {
 
   const { data: find } = useTodayFind();
   const { data: group } = useTodayGroup();
-  const { data: fetchedMessages } = useChatMessages(group?.id ?? '');
+  const { data: fetchedMessages } = useGroupMessages(group?.id ?? '');
 
-  const [localMessages, setLocalMessages] = useState<ChatMessage[]>([]);
+  const [localMessages, setLocalMessages] = useState<GroupMessage[]>([]);
   const [inputText, setInputText] = useState('');
   const [currentPromptIndex, setCurrentPromptIndex] = useState(0);
   const flatListRef = useRef<FlatList>(null);
@@ -153,17 +153,17 @@ export default function ChatScreen() {
   const voiceUriMap = useRef<Record<string, string>>({});
 
   // Reaction picker state
-  const [pickerMsg, setPickerMsg] = useState<ChatMessage | null>(null);
-  const toggleChatReaction = useToggleChatReaction();
+  const [pickerMsg, setPickerMsg] = useState<GroupMessage | null>(null);
+  const toggleGroupReaction = useToggleGroupReaction();
 
   // Reply state
-  const [replyToMsg, setReplyToMsg] = useState<ChatMessage | null>(null);
+  const [replyToMsg, setReplyToMsg] = useState<GroupMessage | null>(null);
 
   // Double-tap tracking
   const lastTapRef = useRef<{ id: string; time: number }>({ id: '', time: 0 });
 
   const messages = useMemo(() => {
-    const base = isDemoMode() ? demoChatMessages : (fetchedMessages ?? []);
+    const base = isDemoMode() ? demoGroupMessages : (fetchedMessages ?? []);
     return [...base, ...localMessages].sort(
       (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
     );
@@ -200,7 +200,7 @@ export default function ChatScreen() {
     const localId = `local-${Date.now()}`;
     const replyId = replyToMsg?.id ?? null;
 
-    const newMsg: ChatMessage = {
+    const newMsg: GroupMessage = {
       id: localId,
       group_id: group.id,
       user_id: userId,
@@ -239,7 +239,7 @@ export default function ChatScreen() {
       if (replyId) insertPayload.reply_to_id = replyId;
 
       const { data, error } = await supabase
-        .from('chat_messages')
+        .from('group_messages')
         .insert(insertPayload)
         .select()
         .single();
@@ -253,10 +253,10 @@ export default function ChatScreen() {
   }, [inputText, group, userId, currentPromptIndex, find, replyToMsg]);
 
   const handleToggleReaction = useCallback((messageId: string, emoji: ReactionEmoji) => {
-    toggleChatReaction(messageId, emoji, group?.id ?? '');
-  }, [group, toggleChatReaction]);
+    toggleGroupReaction(messageId, emoji, group?.id ?? '');
+  }, [group, toggleGroupReaction]);
 
-  const handleDoubleTap = useCallback((msg: ChatMessage) => {
+  const handleDoubleTap = useCallback((msg: GroupMessage) => {
     const now = Date.now();
     const prev = lastTapRef.current;
     if (prev.id === msg.id && now - prev.time < 350) {
@@ -267,7 +267,7 @@ export default function ChatScreen() {
     }
   }, [handleToggleReaction]);
 
-  const handleLongPress = useCallback((msg: ChatMessage) => {
+  const handleLongPress = useCallback((msg: GroupMessage) => {
     setPickerMsg(msg);
   }, []);
 
@@ -302,7 +302,7 @@ export default function ChatScreen() {
         const content = `🎤 Voice note (${formatDuration(duration)})`;
         if (uri) voiceUriMap.current[localId] = uri;
 
-        const newMsg: ChatMessage = {
+        const newMsg: GroupMessage = {
           id: localId,
           group_id: group.id,
           user_id: userId,
@@ -325,7 +325,7 @@ export default function ChatScreen() {
         // Persist
         if (!isDemoMode()) {
           const { data, error } = await supabase
-            .from('chat_messages')
+            .from('group_messages')
             .insert({
               group_id: group.id,
               user_id: userId,

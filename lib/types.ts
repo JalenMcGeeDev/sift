@@ -64,7 +64,7 @@ export interface Profile {
   reputation_score: number;
   is_access_gated: boolean;
   onboarding_completed: boolean;
-  strangers_intro_seen: boolean;
+  groups_intro_seen: boolean;
   created_at: string;
 }
 
@@ -85,26 +85,26 @@ export interface Find {
 
 // ---- Group & Chat ----
 
-export interface GroupMember {
+export interface FindGroupMember {
   id: string;
   first_name: string;
   last_name: string;
   avatar_url: string | null;
 }
 
-export interface Group {
+export interface FindGroup {
   id: string;
   find_id: string;
-  members: GroupMember[];
+  members: FindGroupMember[];
   created_at: string;
   closes_at: string;
   is_closed: boolean;
 }
 
-export interface ChatMessage {
+export interface GroupMessage {
   id: string;
   group_id: string;
-  user_id: string;
+  user_id: string | null;
   content: string;
   prompt_index: number | null; // which prompt this responds to, null for free replies
   reply_to_id: string | null;
@@ -114,7 +114,7 @@ export interface ChatMessage {
   downvotes: number;
   user_vote: 'up' | 'down' | null; // current user's vote on this message
   reactions?: ReactionSummary[];
-  reply_to?: { content: string; user_id: string } | null;
+  reply_to?: { content: string; user_id: string | null } | null;
 }
 
 // ---- Reactions ----
@@ -148,10 +148,10 @@ export interface PostSessionVote {
 
 // ---- Past Sessions ----
 
-export interface PastSession {
+export interface PastGroupSession {
   id: string;
   find: Find;
-  group: Group;
+  group: FindGroup;
   responded_prompts: number;
   date: string;
 }
@@ -174,7 +174,7 @@ export interface Connection {
   id: string;
   user_id: string;
   connected_user_id: string;
-  connected_user: GroupMember;
+  connected_user: FindGroupMember;
   session_id: string;
   status: 'pending' | 'accepted';
   created_at: string;
@@ -191,17 +191,17 @@ export interface Friendship {
   friend?: Profile; // populated via join
 }
 
-// ---- Friend Groups & Chat ----
+// ---- Personal Groups & Chat ----
 
-export interface FriendGroup {
+export interface PersonalGroup {
   id: string;
   find_id: string;
   creator_id: string;
-  members: FriendGroupMember[];
+  members: PersonalGroupMember[];
   created_at: string;
 }
 
-export interface FriendGroupMember {
+export interface PersonalGroupMember {
   id: string;
   first_name: string;
   last_name: string;
@@ -209,10 +209,10 @@ export interface FriendGroupMember {
   invite_status: 'pending' | 'joined';
 }
 
-export interface FriendChatMessage {
+export interface PersonalMessage {
   id: string;
   group_id: string;
-  user_id: string;
+  user_id: string | null;
   content: string;
   prompt_index: number | null;
   reply_to_id: string | null;
@@ -221,13 +221,13 @@ export interface FriendChatMessage {
   upvotes: number;
   downvotes: number;
   reactions?: ReactionSummary[];
-  reply_to?: { content: string; user_id: string } | null;
+  reply_to?: { content: string; user_id: string | null } | null;
   user_vote: 'up' | 'down' | null;
 }
 
-// ---- Friend Find Delivery ----
+// ---- Personal Find Delivery ----
 
-export interface FriendFindDelivery {
+export interface PersonalFindDelivery {
   id: string;
   user_id: string;
   find_id: string;
@@ -247,12 +247,12 @@ export interface FriendInvite {
   expires_at: string | null;
 }
 
-// ---- Past Sessions (friend variant) ----
+// ---- Past Sessions (personal variant) ----
 
-export interface FriendSession {
+export interface PersonalSession {
   id: string;
   find: Find;
-  group?: FriendGroup;
+  group?: PersonalGroup;
   date: string;
 }
 

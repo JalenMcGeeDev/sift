@@ -3,16 +3,16 @@ import { useColorScheme } from '@/components/useColorScheme';
 import Colors, { palette } from '@/constants/Colors';
 import { useAuth } from '@/lib/auth';
 import {
-    demoPastFriendSessions,
-    demoTodayFriendFind,
-    demoTodayFriendGroup,
+    demoPastPersonalSessions,
+    demoTodayPersonalFind,
+    demoTodayPersonalGroup,
     isDemoMode,
 } from '@/lib/demo-data';
 import { formatDisplayName } from '@/lib/format-name';
-import { useGroupMessageCounts, useMarkFindAsRead, useRateFind, useReadFinds, useRequestBonusFind, useUserRatings } from '@/lib/queries/finds';
-import { useFriendGroups, useFriends, usePastFriendSessions, usePendingFriendRequests, useRespondToFriendRequest, useShareCounts, useShareFindWithFriends, useSharedWithYou, useTodayFriendFinds } from '@/lib/queries/friends';
+import { useMarkFindAsRead, usePersonalMessageCounts, useRateFind, useReadFinds, useRequestBonusFind, useUserRatings } from '@/lib/queries/finds';
+import { useFriends, usePastPersonalSessions, usePendingFriendRequests, usePersonalGroups, useRespondToFriendRequest, useShareCounts, useShareFindWithFriends, useSharedWithYou, useTodayPersonalFinds } from '@/lib/queries/friends';
 import { supabase } from '@/lib/supabase';
-import type { Find, FriendGroup, FriendSession, Friendship } from '@/lib/types';
+import type { Find, Friendship, PersonalGroup, PersonalSession } from '@/lib/types';
 import { CATEGORY_META, CONTENT_TYPES } from '@/lib/types';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -40,7 +40,7 @@ const BONUS_OFFERED_PREFIX = '@find/bonus_offered_';
 type TutorialStep = 'read' | 'discuss' | 'invite';
 const TUTORIAL_STEPS: TutorialStep[] = ['read', 'discuss', 'invite'];
 
-export default function FriendsScreen() {
+export default function PersonalScreen() {
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme];
   const { profile } = useAuth();
@@ -162,10 +162,10 @@ export default function FriendsScreen() {
     setShowInviteModal(true);
   }, []);
 
-  const { data: finds, isLoading: findLoading, isError: findError } = useTodayFriendFinds();
+  const { data: finds, isLoading: findLoading, isError: findError } = useTodayPersonalFinds();
   const firstFind = finds?.[0] ?? null;
-  const { data: friendGroups } = useFriendGroups(firstFind?.id);
-  const { data: pastSessions } = usePastFriendSessions();
+  const { data: personalGroups } = usePersonalGroups(firstFind?.id);
+  const { data: pastSessions } = usePastPersonalSessions();
   const { data: sharedFinds, isLoading: sharedLoading } = useSharedWithYou();
   const { data: friendsList } = useFriends();
   const { data: pendingRequests } = usePendingFriendRequests();
@@ -173,7 +173,7 @@ export default function FriendsScreen() {
   const shareFindMutation = useShareFindWithFriends();
   const { data: readFinds } = useReadFinds();
   const { data: ratingsMap } = useUserRatings();
-  const { data: msgCountsMap } = useGroupMessageCounts();
+  const { data: msgCountsMap } = usePersonalMessageCounts();
   const { data: shareCountsMap } = useShareCounts();
   const markAsRead = useMarkFindAsRead();
   const rateFind = useRateFind();
@@ -184,9 +184,9 @@ export default function FriendsScreen() {
   const [ratingModalValue, setRatingModalValue] = useState(0);
 
   // Use demo find only in full demo mode
-  const todayFinds = demo ? [demoTodayFriendFind] : finds ?? [];
-  const todayGroup = demo ? demoTodayFriendGroup : friendGroups?.[0] ?? null;
-  const sessions = demo ? demoPastFriendSessions : pastSessions ?? [];
+  const todayFinds = demo ? [demoTodayPersonalFind] : finds ?? [];
+  const todayGroup = demo ? demoTodayPersonalGroup : personalGroups?.[0] ?? null;
+  const sessions = demo ? demoPastPersonalSessions : pastSessions ?? [];
   const loading = !demo && findLoading;
 
   const readSet = readFinds ?? new Set<string>();
@@ -267,7 +267,7 @@ export default function FriendsScreen() {
   }, [sessions, filterFind, sort, ratings]);
 
   // Merged list for rating sort: combines today's finds + past sessions
-  type MergedItem = { type: 'today'; find: Find; index: number } | { type: 'session'; session: FriendSession };
+  type MergedItem = { type: 'today'; find: Find; index: number } | { type: 'session'; session: PersonalSession };
   const mergedByRating = useMemo((): MergedItem[] => {
     if (sort !== 'rating') return [];
     const items: MergedItem[] = [];
@@ -311,19 +311,19 @@ export default function FriendsScreen() {
       try {
         // 1. Create or re-use a friend group for this find
         let groupId: string | null = null;
-        const existingGroup = friendGroups?.find(g => g.find_id === find.id && g.creator_id === profile.id);
+        const existingGroup = personalGroups?.find(g => g.find_id === find.id && g.creator_id === profile.id);
         if (existingGroup) {
           groupId = existingGroup.id;
         } else {
           const { data: newGroup, error: groupErr } = await supabase
-            .from('friend_groups')
+            .from('personal_groups')
             .insert({ find_id: find.id, creator_id: profile.id })
             .select('id')
             .single();
           if (groupErr) throw groupErr;
           groupId = newGroup.id;
           // Add creator as a member
-          await supabase.from('friend_group_members').insert({
+          await supabase.from('personal_group_members').insert({
             group_id: groupId,
             user_id: profile.id,
             invited_by: profile.id,
@@ -354,7 +354,7 @@ export default function FriendsScreen() {
     } catch {
       alert.show({ title: 'Unable to send', message: 'Could not open your messaging app.' });
     }
-  }, [invitePhone, profile, friendGroups]);
+  }, [invitePhone, profile, personalGroups]);
 
   const shareWithFriends = useCallback(async () => {
     const find = inviteFindRef.current;
@@ -446,11 +446,11 @@ export default function FriendsScreen() {
                 shareCount={shareCounts.get(item.find.id) ?? 0}
                 onRateTap={openRatingModal}
                 onCommentTap={(findId, groupId) => {
-                  router.push(`/find/${findId}?mode=friends${groupId ? `&groupId=${groupId}` : ''}&view=discuss` as any);
+                  router.push(`/find/${findId}?mode=personal${groupId ? `&groupId=${groupId}` : ''}&view=discuss` as any);
                 }}
               />
             ) : (
-              <SessionCard key={item.session.id} session={item.session} colors={colors} onRead={markAsRead} isRead={readSet.has(item.session.find.id)} rating={ratings.get(item.session.find.id)} responseCount={messageCounts.get(item.session.group?.id ?? '') ?? 0} shareCount={shareCounts.get(item.session.find.id) ?? 0} onRateTap={openRatingModal} onCommentTap={(findId, groupId) => { router.push(`/find/${findId}?mode=friends${groupId ? `&groupId=${groupId}` : ''}&view=discuss` as any); }} onOpenInvite={openInviteModal} />
+              <SessionCard key={item.session.id} session={item.session} colors={colors} onRead={markAsRead} isRead={readSet.has(item.session.find.id)} rating={ratings.get(item.session.find.id)} responseCount={messageCounts.get(item.session.group?.id ?? '') ?? 0} shareCount={shareCounts.get(item.session.find.id) ?? 0} onRateTap={openRatingModal} onCommentTap={(findId, groupId) => { router.push(`/find/${findId}?mode=personal${groupId ? `&groupId=${groupId}` : ''}&view=discuss` as any); }} onOpenInvite={openInviteModal} />
             )
           )
         ) : (
@@ -480,7 +480,7 @@ export default function FriendsScreen() {
             shareCount={shareCounts.get(todayFind.id) ?? 0}
             onRateTap={openRatingModal}
             onCommentTap={(findId, groupId) => {
-              router.push(`/find/${findId}?mode=friends${groupId ? `&groupId=${groupId}` : ''}&view=discuss` as any);
+              router.push(`/find/${findId}?mode=personal${groupId ? `&groupId=${groupId}` : ''}&view=discuss` as any);
             }}
           />
         ))
@@ -502,7 +502,7 @@ export default function FriendsScreen() {
       {filteredSessions.length > 0 && (
         <View style={styles.historySection}>
           {filteredSessions.map((session) => (
-            <SessionCard key={session.id} session={session} colors={colors} onRead={markAsRead} isRead={readSet.has(session.find.id)} rating={ratings.get(session.find.id)} responseCount={messageCounts.get(session.group?.id ?? '') ?? 0} shareCount={shareCounts.get(session.find.id) ?? 0} onRateTap={openRatingModal} onCommentTap={(findId, groupId) => { router.push(`/find/${findId}?mode=friends${groupId ? `&groupId=${groupId}` : ''}&view=discuss` as any); }} onOpenInvite={openInviteModal} />
+            <SessionCard key={session.id} session={session} colors={colors} onRead={markAsRead} isRead={readSet.has(session.find.id)} rating={ratings.get(session.find.id)} responseCount={messageCounts.get(session.group?.id ?? '') ?? 0} shareCount={shareCounts.get(session.find.id) ?? 0} onRateTap={openRatingModal} onCommentTap={(findId, groupId) => { router.push(`/find/${findId}?mode=personal${groupId ? `&groupId=${groupId}` : ''}&view=discuss` as any); }} onOpenInvite={openInviteModal} />
           ))}
         </View>
       )}
@@ -542,7 +542,7 @@ export default function FriendsScreen() {
                   style={{ paddingVertical: 8, paddingHorizontal: 16, borderRadius: 8, backgroundColor: palette.accent, flex: 1, alignItems: 'center' }}
                   onPress={() => {
                     markAsRead(item.find.id);
-                    router.push(`/find/${item.find.id}?mode=friends&groupId=${item.group.id}` as any);
+                    router.push(`/find/${item.find.id}?mode=personal&groupId=${item.group.id}` as any);
                   }}
                 >
                   <Text style={{ color: '#fff', fontSize: 14, fontWeight: '600' }}>View find</Text>
@@ -568,7 +568,7 @@ export default function FriendsScreen() {
             responseCount={messageCounts.get(item.group.id) ?? 0}
             onRateTap={openRatingModal}
             onCommentTap={(findId, groupId) => {
-              router.push(`/find/${findId}?mode=friends&groupId=${groupId}&view=discuss` as any);
+              router.push(`/find/${findId}?mode=personal&groupId=${groupId}&view=discuss` as any);
             }}
           />
         ))
@@ -785,7 +785,7 @@ function FindHeroCard({
   onCommentTap,
 }: {
   find: Find;
-  group: FriendGroup | null;
+  group: PersonalGroup | null;
   profile: any;
   colors: any;
   tutorialStep: TutorialStep | null;
@@ -807,9 +807,9 @@ function FindHeroCard({
     }
     onRead(find.id);
     if (group) {
-      router.push(`/find/${find.id}?mode=friends&groupId=${group.id}` as any);
+      router.push(`/find/${find.id}?mode=personal&groupId=${group.id}` as any);
     } else {
-      router.push(`/find/${find.id}?mode=friends` as any);
+      router.push(`/find/${find.id}?mode=personal` as any);
     }
   };
 
@@ -900,7 +900,7 @@ function SharedFindCard({
   onCommentTap,
 }: {
   find: Find;
-  group: FriendGroup;
+  group: PersonalGroup;
   sharedBy: string;
   colors: any;
   onRead: (findId: string) => void;
@@ -917,7 +917,7 @@ function SharedFindCard({
       style={[styles.findCard, { backgroundColor: colors.bgSecondary, borderColor: colors.border }]}
       onPress={() => {
         onRead(find.id);
-        router.push(`/find/${find.id}?mode=friends&groupId=${group.id}` as any);
+        router.push(`/find/${find.id}?mode=personal&groupId=${group.id}` as any);
       }}
     >
       <View style={styles.cardBody}>
@@ -968,7 +968,7 @@ function SharedFindCard({
 
 // ─── History session card ───────────────────────────────────
 
-function SessionCard({ session, colors, onRead, isRead, rating, responseCount, shareCount, onRateTap, onCommentTap, onOpenInvite }: { session: FriendSession; colors: any; onRead: (findId: string) => void; isRead: boolean; rating?: number; responseCount: number; shareCount: number; onRateTap: (findId: string) => void; onCommentTap: (findId: string, groupId: string) => void; onOpenInvite: (find: Find) => void }) {
+function SessionCard({ session, colors, onRead, isRead, rating, responseCount, shareCount, onRateTap, onCommentTap, onOpenInvite }: { session: PersonalSession; colors: any; onRead: (findId: string) => void; isRead: boolean; rating?: number; responseCount: number; shareCount: number; onRateTap: (findId: string) => void; onCommentTap: (findId: string, groupId: string) => void; onOpenInvite: (find: Find) => void }) {
   const typeInfo = CONTENT_TYPES[session.find.content_type];
   const dateStr = new Date(session.date).toLocaleDateString('en-US', {
     month: 'short',
@@ -985,8 +985,8 @@ function SessionCard({ session, colors, onRead, isRead, rating, responseCount, s
       onPress={() => {
         onRead(session.find.id);
         const url = session.group
-          ? `/find/${session.find.id}?mode=friends&groupId=${session.group.id}`
-          : `/find/${session.find.id}?mode=friends`;
+          ? `/find/${session.find.id}?mode=personal&groupId=${session.group.id}`
+          : `/find/${session.find.id}?mode=personal`;
         router.push(url as any);
       }}
     >

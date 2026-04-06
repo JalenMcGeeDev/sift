@@ -6,20 +6,20 @@ import Colors, { palette } from '@/constants/Colors';
 import { useAuth } from '@/lib/auth';
 import {
     DEMO_USER_ID,
-    demoChatMessages,
-    demoFriendChatMessages,
+    demoGroupMessages,
+    demoPersonalMessages,
     demoTodayFind,
-    demoTodayFriendFind,
-    demoTodayFriendGroup,
     demoTodayGroup,
+    demoTodayPersonalFind,
+    demoTodayPersonalGroup,
     isDemoMode,
 } from '@/lib/demo-data';
 import { formatDisplayName } from '@/lib/format-name';
 import { useTypingIndicator } from '@/lib/hooks/useTypingIndicator';
-import { useChatMessages, useFindById, useRequestBonusFind, useTodayFind, useTodayGroup, useToggleChatReaction } from '@/lib/queries/finds';
-import { useFriendChatMessages, useFriendGroups, usePendingFriendRequests, useRespondToFriendRequest, useTodayFriendFind, useToggleFriendReaction } from '@/lib/queries/friends';
+import { useFindById, useGroupMessages, useRequestBonusFind, useTodayFind, useTodayGroup, useToggleGroupReaction } from '@/lib/queries/finds';
+import { usePendingFriendRequests, usePersonalGroups, usePersonalMessages, useRespondToFriendRequest, useTodayPersonalFind, useTogglePersonalReaction } from '@/lib/queries/friends';
 import { supabase } from '@/lib/supabase';
-import type { ChatMessage, Find, FriendChatMessage, FriendGroup, Group, ReactionEmoji } from '@/lib/types';
+import type { Find, FindGroup, GroupMessage, PersonalGroup, PersonalMessage, ReactionEmoji } from '@/lib/types';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useHeaderHeight } from '@react-navigation/elements';
 import { useQueryClient } from '@tanstack/react-query';
@@ -78,17 +78,17 @@ export default function FindDetailScreen() {
   const queryClient = useQueryClient();
   // Default to friends mode when no mode specified,
   // but fall back to strangers if there's no friend data for this find
-  const prefersFriends = mode !== 'strangers';
+  const prefersPersonal = mode !== 'groups';
 
   // Fetch find data based on mode
-  const { data: strangerFind, isLoading: strangerFindLoading } = useTodayFind();
-  const { data: friendFind, isLoading: friendFindLoading } = useTodayFriendFind();
+  const { data: groupFind, isLoading: groupFindLoading } = useTodayFind();
+  const { data: personalFind, isLoading: personalFindLoading } = useTodayPersonalFind();
   const { data: findById, isLoading: findByIdLoading } = useFindById(id);
-  const { data: strangerGroup } = useTodayGroup();
-  const { data: friendGroups } = useFriendGroups(id);
+  const { data: findGroup } = useTodayGroup();
+  const { data: personalGroups } = usePersonalGroups(id);
 
   // Determine effective mode — prefer friends, but fall back if no friend data
-  const isFriendsMode = prefersFriends && !!(demo ? true : friendFind || friendGroups?.length || id === demoTodayFriendFind.id);
+  const isPersonalMode = prefersPersonal && !!(demo ? true : personalFind || personalGroups?.length || id === demoTodayPersonalFind.id);
 
   const headerHeight = useHeaderHeight();
   const webViewRef = useRef<WebView>(null);
@@ -98,7 +98,7 @@ export default function FindDetailScreen() {
   const [discussPromptIndex, setDiscussPromptIndex] = useState(0);
   const [showRating, setShowRating] = useState(false);
   const [inputText, setInputText] = useState('');
-  const [localMessages, setLocalMessages] = useState<(ChatMessage | FriendChatMessage)[]>([]);
+  const [localMessages, setLocalMessages] = useState<(GroupMessage | PersonalMessage)[]>([]);
 
   // Voice recording state
   const [isRecording, setIsRecording] = useState(false);
@@ -127,12 +127,12 @@ export default function FindDetailScreen() {
   const [editHistory, setEditHistory] = useState<{ old_content: string; edited_at: string }[]>([]);
 
   // Reaction picker state
-  const [pickerMsg, setPickerMsg] = useState<ChatMessage | FriendChatMessage | null>(null);
-  const toggleChatReaction = useToggleChatReaction();
-  const toggleFriendReaction = useToggleFriendReaction();
+  const [pickerMsg, setPickerMsg] = useState<GroupMessage | PersonalMessage | null>(null);
+  const toggleGroupReaction = useToggleGroupReaction();
+  const togglePersonalReaction = useTogglePersonalReaction();
 
   // Reply state
-  const [replyToMsg, setReplyToMsg] = useState<ChatMessage | FriendChatMessage | null>(null);
+  const [replyToMsg, setReplyToMsg] = useState<GroupMessage | PersonalMessage | null>(null);
 
   // Double-tap tracking
   const lastTapRef = useRef<{ id: string; time: number }>({ id: '', time: 0 });
@@ -187,41 +187,41 @@ export default function FindDetailScreen() {
 
   // Resolve the correct find and group
   const find: Find | null = (() => {
-    if (demo) return isFriendsMode ? demoTodayFriendFind : demoTodayFind;
+    if (demo) return isPersonalMode ? demoTodayPersonalFind : demoTodayFind;
     // Use the find fetched by route ID — this is the authoritative source
     if (findById && findById.id === id) return findById;
     // Only fall back to today's find when the route ID matches it
-    if (isFriendsMode) {
-      if (friendFind && friendFind.id === id) return friendFind;
+    if (isPersonalMode) {
+      if (personalFind && personalFind.id === id) return personalFind;
       return null;
     }
-    if (strangerFind && strangerFind.id === id) return strangerFind;
+    if (groupFind && groupFind.id === id) return groupFind;
     return null;
   })();
 
-  const group: Group | FriendGroup | null = (() => {
-    if (demo) return isFriendsMode ? demoTodayFriendGroup : demoTodayGroup;
+  const group: FindGroup | PersonalGroup | null = (() => {
+    if (demo) return isPersonalMode ? demoTodayPersonalGroup : demoTodayGroup;
     if (groupId) {
-      if (isFriendsMode) return friendGroups?.find((g) => g.id === groupId) ?? null;
-      return strangerGroup?.id === groupId ? strangerGroup : null;
+      if (isPersonalMode) return personalGroups?.find((g) => g.id === groupId) ?? null;
+      return findGroup?.id === groupId ? findGroup : null;
     }
-    return isFriendsMode ? friendGroups?.[0] ?? null : strangerGroup ?? null;
+    return isPersonalMode ? personalGroups?.[0] ?? null : findGroup ?? null;
   })();
 
   // Chat data
   const resolvedGroupId = group?.id ?? '';
-  const { data: strangerMessages } = useChatMessages(isFriendsMode ? '' : resolvedGroupId);
-  const { data: friendMessages } = useFriendChatMessages(isFriendsMode ? resolvedGroupId : '');
+  const { data: groupMessages } = useGroupMessages(isPersonalMode ? '' : resolvedGroupId);
+  const { data: personalMessages } = usePersonalMessages(isPersonalMode ? resolvedGroupId : '');
 
   // Typing indicator (broadcast channel)
   const { typingUsers, sendTyping } = useTypingIndicator(resolvedGroupId, userId, userName);
 
   const messages = useMemo(() => {
-    let base: (ChatMessage | FriendChatMessage)[];
+    let base: (GroupMessage | PersonalMessage)[];
     if (demo) {
-      base = isFriendsMode ? demoFriendChatMessages : demoChatMessages;
+      base = isPersonalMode ? demoPersonalMessages : demoGroupMessages;
     } else {
-      base = isFriendsMode ? (friendMessages ?? []) : (strangerMessages ?? []);
+      base = isPersonalMode ? (personalMessages ?? []) : (groupMessages ?? []);
     }
     if (resolvedGroupId) {
       base = base.filter((m) => m.group_id === resolvedGroupId);
@@ -234,7 +234,7 @@ export default function FindDetailScreen() {
     return [...merged, ...localOnly].sort(
       (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
     );
-  }, [strangerMessages, friendMessages, localMessages, demo, isFriendsMode, resolvedGroupId]);
+  }, [groupMessages, personalMessages, localMessages, demo, isPersonalMode, resolvedGroupId]);
 
   const memberNameMap = useMemo(() => {
     const map: Record<string, string> = {};
@@ -279,7 +279,7 @@ export default function FindDetailScreen() {
 
     // Optimistic local message
     const localId = `local-${Date.now()}`;
-    const newMsg: ChatMessage = {
+    const newMsg: GroupMessage = {
       id: localId,
       group_id: resolvedGroup ?? `local-group-${id}`,
       user_id: userId,
@@ -298,10 +298,10 @@ export default function FindDetailScreen() {
     if (demo) return;
 
     // In friends mode, create a friend group on-demand if none exists
-    if (isFriendsMode && !resolvedGroup && id) {
+    if (isPersonalMode && !resolvedGroup && id) {
       try {
         const { data: newGroup, error: grpErr } = await supabase
-          .from('friend_groups')
+          .from('personal_groups')
           .insert({ find_id: id, creator_id: userId })
           .select('id')
           .single();
@@ -309,7 +309,7 @@ export default function FindDetailScreen() {
         resolvedGroup = newGroup.id;
 
         // Add creator as member
-        await supabase.from('friend_group_members').insert({
+        await supabase.from('personal_group_members').insert({
           group_id: resolvedGroup,
           user_id: userId,
           invited_by: userId,
@@ -317,7 +317,7 @@ export default function FindDetailScreen() {
         });
 
         // Refresh friend-groups cache
-        queryClient.invalidateQueries({ queryKey: ['friend-groups', id] });
+        queryClient.invalidateQueries({ queryKey: ['personal-groups', id] });
       } catch (err) {
         console.warn('[SEND] Failed to create friend group:', err);
       }
@@ -325,7 +325,7 @@ export default function FindDetailScreen() {
 
     // Persist message to Supabase
     if (resolvedGroup) {
-      const table = isFriendsMode ? 'friend_chat_messages' : 'chat_messages';
+      const table = isPersonalMode ? 'personal_messages' : 'group_messages';
       const insertPayload: any = {
         group_id: resolvedGroup,
         user_id: userId,
@@ -347,22 +347,22 @@ export default function FindDetailScreen() {
         );
       }
       // Refresh message count on the main page
-      queryClient.invalidateQueries({ queryKey: ['group-message-counts'] });
+      queryClient.invalidateQueries({ queryKey: ['personal-message-counts'] });
     }
-  }, [inputText, group, userId, discussPromptIndex, id, demo, isFriendsMode, queryClient, replyToMsg]);
+  }, [inputText, group, userId, discussPromptIndex, id, demo, isPersonalMode, queryClient, replyToMsg]);
 
   // -- Reactions & replies -----------------------------------
 
   const handleToggleReaction = useCallback((messageId: string, emoji: ReactionEmoji) => {
     const gid = resolvedGroupId;
-    if (isFriendsMode) {
-      toggleFriendReaction(messageId, emoji, gid);
+    if (isPersonalMode) {
+      togglePersonalReaction(messageId, emoji, gid);
     } else {
-      toggleChatReaction(messageId, emoji, gid);
+      toggleGroupReaction(messageId, emoji, gid);
     }
-  }, [resolvedGroupId, isFriendsMode, toggleChatReaction, toggleFriendReaction]);
+  }, [resolvedGroupId, isPersonalMode, toggleGroupReaction, togglePersonalReaction]);
 
-  const handleDoubleTap = useCallback((msg: ChatMessage | FriendChatMessage) => {
+  const handleDoubleTap = useCallback((msg: GroupMessage | PersonalMessage) => {
     const now = Date.now();
     const prev = lastTapRef.current;
     if (prev.id === msg.id && now - prev.time < 350) {
@@ -374,13 +374,13 @@ export default function FindDetailScreen() {
     }
   }, [handleToggleReaction]);
 
-  const handleLongPress = useCallback((msg: ChatMessage | FriendChatMessage) => {
+  const handleLongPress = useCallback((msg: GroupMessage | PersonalMessage) => {
     setPickerMsg(msg);
   }, []);
 
   // -- Edit message ------------------------------------------
 
-  const startEdit = useCallback((msg: ChatMessage | FriendChatMessage) => {
+  const startEdit = useCallback((msg: GroupMessage | PersonalMessage) => {
     if (msg.user_id !== userId) return;
     if (msg.content.startsWith('🎤')) return; // can't edit voice notes
     setEditingMsgId(msg.id);
@@ -420,8 +420,8 @@ export default function FindDetailScreen() {
 
     // Persist to Supabase
     if (!demo && !editingMsgId.startsWith('local-')) {
-      const table = isFriendsMode ? 'friend_chat_messages' : 'chat_messages';
-      const editsTable = isFriendsMode ? 'friend_chat_message_edits' : 'chat_message_edits';
+      const table = isPersonalMode ? 'personal_messages' : 'group_messages';
+      const editsTable = isPersonalMode ? 'personal_message_edits' : 'group_message_edits';
 
       // Save old content to edit history
       await supabase.from(editsTable).insert({
@@ -435,7 +435,7 @@ export default function FindDetailScreen() {
         .update({ content: newContent, updated_at: new Date().toISOString() })
         .eq('id', editingMsgId);
     }
-  }, [editingMsgId, editText, messages, cancelEdit, demo, isFriendsMode]);
+  }, [editingMsgId, editText, messages, cancelEdit, demo, isPersonalMode]);
 
   const fetchEditHistory = useCallback(async (msgId: string) => {
     if (editHistoryMsgId === msgId) {
@@ -450,7 +450,7 @@ export default function FindDetailScreen() {
       return;
     }
 
-    const editsTable = isFriendsMode ? 'friend_chat_message_edits' : 'chat_message_edits';
+    const editsTable = isPersonalMode ? 'personal_message_edits' : 'group_message_edits';
     const { data } = await supabase
       .from(editsTable)
       .select('old_content, edited_at')
@@ -459,7 +459,7 @@ export default function FindDetailScreen() {
 
     setEditHistoryMsgId(msgId);
     setEditHistory(data ?? []);
-  }, [editHistoryMsgId, demo, isFriendsMode]);
+  }, [editHistoryMsgId, demo, isPersonalMode]);
 
   // -- Voice recording ---------------------------------------
 
@@ -587,7 +587,7 @@ export default function FindDetailScreen() {
       voiceUriMap.current[localId] = voicePreviewUri;
     }
 
-    const newMsg: ChatMessage = {
+    const newMsg: GroupMessage = {
       id: localId,
       group_id: resolvedGroup ?? `local-group-${id}`,
       user_id: userId,
@@ -614,24 +614,24 @@ export default function FindDetailScreen() {
     if (demo) return;
 
     // Create friend group on-demand if needed
-    if (isFriendsMode && !resolvedGroup && id) {
+    if (isPersonalMode && !resolvedGroup && id) {
       try {
         const { data: newGroup, error: grpErr } = await supabase
-          .from('friend_groups')
+          .from('personal_groups')
           .insert({ find_id: id, creator_id: userId })
           .select('id')
           .single();
         if (grpErr) throw grpErr;
         resolvedGroup = newGroup.id;
 
-        await supabase.from('friend_group_members').insert({
+        await supabase.from('personal_group_members').insert({
           group_id: resolvedGroup,
           user_id: userId,
           invited_by: userId,
           invite_status: 'joined',
         });
 
-        queryClient.invalidateQueries({ queryKey: ['friend-groups', id] });
+        queryClient.invalidateQueries({ queryKey: ['personal-groups', id] });
       } catch (err) {
         console.warn('[SEND] Failed to create friend group:', err);
       }
@@ -639,7 +639,7 @@ export default function FindDetailScreen() {
 
     // Persist to Supabase
     if (resolvedGroup) {
-      const table = isFriendsMode ? 'friend_chat_messages' : 'chat_messages';
+      const table = isPersonalMode ? 'personal_messages' : 'group_messages';
       const { data, error } = await supabase
         .from(table)
         .insert({
@@ -661,9 +661,9 @@ export default function FindDetailScreen() {
           prev.map((m) => (m.id === localId ? { ...m, id: data.id } : m))
         );
       }
-      queryClient.invalidateQueries({ queryKey: ['group-message-counts'] });
+      queryClient.invalidateQueries({ queryKey: ['personal-message-counts'] });
     }
-  }, [voicePreviewUri, voicePreviewDuration, group, userId, discussPromptIndex, id, demo, isFriendsMode, queryClient]);
+  }, [voicePreviewUri, voicePreviewDuration, group, userId, discussPromptIndex, id, demo, isPersonalMode, queryClient]);
 
   // -- Voice playback (submitted notes) ----------------------
 
@@ -748,7 +748,7 @@ export default function FindDetailScreen() {
     }
   };
 
-  const isClosed = !isFriendsMode && group && 'is_closed' in group &&
+  const isClosed = !isPersonalMode && group && 'is_closed' in group &&
     (group.is_closed || new Date(group.closes_at) < new Date());
 
   // -- Pending friend request detection -----------------------
@@ -757,11 +757,11 @@ export default function FindDetailScreen() {
 
   // Check if this find was shared by someone with a pending friend request
   const pendingRequest = useMemo(() => {
-    if (!isFriendsMode || !pendingRequests?.length || !group) return null;
-    const creatorId = (group as FriendGroup).creator_id;
+    if (!isPersonalMode || !pendingRequests?.length || !group) return null;
+    const creatorId = (group as PersonalGroup).creator_id;
     if (!creatorId) return null;
     return pendingRequests.find((r) => r.user_id === creatorId) ?? null;
-  }, [isFriendsMode, pendingRequests, group]);
+  }, [isPersonalMode, pendingRequests, group]);
 
   const pendingSharerName = pendingRequest
     ? formatDisplayName(pendingRequest.friend?.first_name ?? 'Someone', pendingRequest.friend?.last_name)
@@ -772,7 +772,7 @@ export default function FindDetailScreen() {
     try {
       await respondMutation.mutateAsync({ friendshipId: pendingRequest.id, accept: true });
       queryClient.invalidateQueries({ queryKey: ['today-friend-finds'] });
-      queryClient.invalidateQueries({ queryKey: ['friend-groups', id] });
+      queryClient.invalidateQueries({ queryKey: ['personal-groups', id] });
     } catch {}
   }, [pendingRequest, respondMutation, queryClient, id]);
 
@@ -781,12 +781,12 @@ export default function FindDetailScreen() {
     try {
       await respondMutation.mutateAsync({ friendshipId: pendingRequest.id, accept: false });
       queryClient.invalidateQueries({ queryKey: ['today-friend-finds'] });
-      queryClient.invalidateQueries({ queryKey: ['friend-groups', id] });
+      queryClient.invalidateQueries({ queryKey: ['personal-groups', id] });
       router.replace('/(tabs)/' as any);
     } catch {}
   }, [pendingRequest, respondMutation, queryClient, id]);
 
-  const findLoading = strangerFindLoading || friendFindLoading || findByIdLoading;
+  const findLoading = groupFindLoading || personalFindLoading || findByIdLoading;
 
   if (!find && findLoading) {
     return (

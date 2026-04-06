@@ -1,6 +1,5 @@
 import { supabase } from '@/lib/supabase';
-import { decode } from 'base64-arraybuffer';
-import * as FileSystem from 'expo-file-system';
+import { File } from 'expo-file-system';
 import * as ImagePicker from 'expo-image-picker';
 
 // ── Default Avatars ─────────────────────────────────────────
@@ -108,11 +107,8 @@ export async function uploadAvatar(userId: string, localUri: string): Promise<st
   const mimeType = ext === 'png' ? 'image/png' : 'image/jpeg';
   const fileName = `${userId}/${Date.now()}.${ext}`;
 
-  // Read the file as base64
-  const base64 = await FileSystem.readAsStringAsync(localUri, {
-    encoding: 'base64',
-  });
-  const arrayBuffer = decode(base64);
+  const file = new File(localUri);
+  const arrayBuffer = await file.arrayBuffer();
 
   const { error } = await supabase.storage
     .from('avatars')

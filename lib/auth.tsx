@@ -45,11 +45,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (_event, session) => {
+      (_event, session) => {
         console.log('[AUTH] onAuthStateChange event:', _event, 'hasUser:', !!session?.user);
         setSession(session);
         if (session?.user) {
-          await fetchProfile(session.user.id);
+          // Do NOT await here — awaiting inside onAuthStateChange blocks the Supabase
+          // SDK's internal lock and causes getSession() to deadlock.
+          fetchProfile(session.user.id);
         } else {
           setProfile(null);
           onboardingCompleteRef.current = false;
@@ -63,6 +65,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const fetchProfile = async (userId: string) => {
     console.log('[AUTH] fetchProfile called for:', userId, 'onboardingCompleteRef:', onboardingCompleteRef.current);
+
+    // Safety net: if the query hangs for any reason, don't leave the app stuck
+    const timeout = setTimeout(() => {
+      console.warn('[AUTH] fetchProfile timed out after 10s, forcing isLoading=false');
+      setIsLoading(false);
+    }, 10_000);
+
     try {
       const { data, error } = await supabase
         .from('profiles')
@@ -121,12 +130,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             reputation_score: 0,
             is_access_gated: false,
             onboarding_completed: false,
-            strangers_intro_seen: false,
+            groups_intro_seen: false,
             created_at: new Date().toISOString(),
           } as Profile);
         }
       }
     } finally {
+      clearTimeout(timeout);
       setIsLoading(false);
     }
   };

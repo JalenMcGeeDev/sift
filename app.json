@@ -2,7 +2,7 @@
   "expo": {
     "name": "Find",
     "slug": "sift",
-    "version": "1.0.0",
+    "version": "1.0.2",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "find",
@@ -15,8 +15,11 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "app.find.mobile",
+      "buildNumber": "1.0.2",
       "infoPlist": {
         "UIBackgroundModes": [
+          "remote-notification",
+          "remote-notification",
           "remote-notification",
           "remote-notification"
         ],
@@ -31,9 +34,16 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "package": "app.find.mobile",
+      "versionCode": 2,
       "permissions": [
         "android.permission.RECORD_AUDIO",
-        "android.permission.MODIFY_AUDIO_SETTINGS"
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
       ],
       "googleServicesFile": "./google-services.json",
       "softwareKeyboardLayoutMode": "pan"
@@ -79,6 +89,12 @@
         "projectId": "aca60ad5-4c1a-4df1-b63a-1d6462036c75"
       }
     },
-    "owner": "jalenmcgeedev"
+    "owner": "jalenmcgeedev",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/aca60ad5-4c1a-4df1-b63a-1d6462036c75"
+    }
   }
 }

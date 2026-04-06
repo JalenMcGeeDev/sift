@@ -1,0 +1,215 @@
+﻿--------- beginning of system
+04-06 14:32:45.832 17632 17632 D ActivityThread: app.find.mobile will use render engine as VK
+04-06 14:32:45.835 17632 13016 I DisplayManager: Choreographer implicitly registered for the refresh rate.
+04-06 14:32:46.300 17632 13104 V ResourcesManager: The following library key has been added: ResourcesKey{ mHash=aa8944cc mResDir=null mSplitDirs=[] mOverlayDirs=[] mLibDirs=[/data/app/~~op7z2a7bkF53_c6KbU4p4g==/com.google.android.webview-Z9jRpf59KtdO1jSY6f6Y_g==/base.apk,/system/framework/android.test.base.jar,/system_ext/framework/androidx.window.extensions.jar] mDisplayId=0 mOverrideConfig=v36 mCompatInfo={450dpi always-compat} mLoaders=[]}
+--------- beginning of main
+04-06 14:33:12.998 17632 17632 I VRI[MainActivity]@312e1d5: handleAppVisibility mAppVisible = false visible = true
+04-06 14:33:13.003 17632 17632 I VRI[MainActivity]@312e1d5: stopped(false) old = true
+04-06 14:33:13.003 17632 17632 D VRI[MainActivity]@312e1d5: WindowStopped on app.find.mobile/app.find.mobile.MainActivity set to false
+04-06 14:33:13.007 17632 17632 D ViewRootImpl: Skipping stats log for color mode
+04-06 14:33:13.007 17632 17632 D BBA2    : setIsFg isFg = true
+04-06 14:33:13.007 17632 17632 W WindowOnBackDispatcher: OnBackInvokedCallback is not enabled for the application.
+04-06 14:33:13.007 17632 17632 W WindowOnBackDispatcher: Set 'android:enableOnBackInvokedCallback="true"' in the application manifest.
+04-06 14:33:13.009 17632 17632 W unknown:BridgelessReact: ReactHost{0}.onHostResume(activity)
+04-06 14:33:13.009 17632 17632 W unknown:BridgelessReact: ReactHost{0}.ReactContext.onHostResume()
+04-06 14:33:13.020 17632 17632 W libc    : Access denied finding property "vendor.display.enable_optimal_refresh_rate"
+04-06 14:33:13.024 17632 17632 I BufferQueueProducer: [](id:44e000000001,api:0,p:0,c:17632) setDequeueTimeout:2077252342
+04-06 14:33:13.024 17632 17632 I BLASTBufferQueue_Java: new BLASTBufferQueue, mName= VRI[MainActivity]@312e1d5 mNativeObject= 0xb40000754e0ac3f0 caller= android.view.ViewRootImpl.updateBlastSurfaceIfNeeded:3585 android.view.ViewRootImpl.relayoutWindow:11685 android.view.ViewRootImpl.performTraversals:4804 android.view.ViewRootImpl.doTraversal:3924 android.view.ViewRootImpl$TraversalRunnable.run:12903 android.view.Choreographer$CallbackRecord.run:1901 android.view.Choreographer$CallbackRecord.run:1910 android.view.Choreographer.doCallbacks:1367 android.view.Choreographer.doFrame:1292 android.view.Choreographer$FrameDisplayEventReceiver.run:1870 
+04-06 14:33:13.025 17632 17632 I BLASTBufferQueue_Java: update, w= 1440 h= 3120 mName = VRI[MainActivity]@312e1d5 mNativeObject= 0xb40000754e0ac3f0 sc.mNativeObject= 0xb4000073fe079a90 format= -1 caller= android.view.ViewRootImpl.updateBlastSurfaceIfNeeded:3590 android.view.ViewRootImpl.relayoutWindow:11685 android.view.ViewRootImpl.performTraversals:4804 android.view.ViewRootImpl.doTraversal:3924 android.view.ViewRootImpl$TraversalRunnable.run:12903 android.view.Choreographer$CallbackRecord.run:1901 
+04-06 14:33:13.025 17632 17632 W libc    : Access denied finding property "vendor.display.enable_optimal_refresh_rate"
+04-06 14:33:13.026 17632 17632 I VRI[MainActivity]@312e1d5: Relayout returned: old=(0,0,1440,3120) new=(0,0,1440,3120) relayoutAsync=false req=(1440,3120)0 dur=4 res=0x3 s={true 0xb4000075ce091cd0} ch=true seqId=0
+04-06 14:33:13.026 17632 17632 D VRI[MainActivity]@312e1d5: mThreadedRenderer.initialize() mSurface={isValid=true 0xb4000075ce091cd0} hwInitialized=true
+04-06 14:33:13.027 17632 17632 D VRI[MainActivity]@312e1d5: reportNextDraw android.view.ViewRootImpl.performTraversals:5443 android.view.ViewRootImpl.doTraversal:3924 android.view.ViewRootImpl$TraversalRunnable.run:12903 android.view.Choreographer$CallbackRecord.run:1901 android.view.Choreographer$CallbackRecord.run:1910 
+04-06 14:33:13.027 17632 17632 D VRI[MainActivity]@312e1d5: Setup new sync=wmsSync-VRI[MainActivity]@312e1d5#2
+04-06 14:33:13.027 17632 17632 I VRI[MainActivity]@312e1d5: Creating new active sync group VRI[MainActivity]@312e1d5#3
+04-06 14:33:13.027 17632 17632 D VRI[MainActivity]@312e1d5: Start draw after previous draw not visible
+04-06 14:33:13.028 17632 17632 D VRI[MainActivity]@312e1d5: registerCallbacksForSync syncBuffer=false
+04-06 14:33:13.031 17632 13068 D VRI[MainActivity]@312e1d5: Received frameDrawingCallback syncResult=0 frameNum=1.
+04-06 14:33:13.031 17632 13068 I VRI[MainActivity]@312e1d5: mWNT: t=0xb40000744e0c7390 mBlastBufferQueue=0xb40000754e0ac3f0 fn= 1 HdrRenderState mRenderHdrSdrRatio=1.0 caller= android.view.ViewRootImpl$12.onFrameDraw:15441 android.view.ThreadedRenderer$1.onFrameDraw:718 <bottom of call stack> 
+04-06 14:33:13.031 17632 13068 I VRI[MainActivity]@312e1d5: Setting up sync and frameCommitCallback
+04-06 14:33:13.032 17632 13016 W qdgralloc: getInterlacedFlag: getMetaData returned 3, defaulting to interlaced_flag = 0
+04-06 14:33:13.034 17632 13016 I BLASTBufferQueue: [VRI[MainActivity]@312e1d5#1](f:0,a:0,s:0) onFrameAvailable the first frame is available
+04-06 14:33:13.034 17632 13016 I SurfaceComposerClient: apply transaction with the first frame. layerId: 5537, bufferData(ID: 75728863363076, frameNumber: 1)
+04-06 14:33:13.034 17632 13016 I VRI[MainActivity]@312e1d5: Received frameCommittedCallback lastAttemptedDrawFrameNum=1 didProduceBuffer=true
+04-06 14:33:13.035 17632 17632 D VRI[MainActivity]@312e1d5: reportDrawFinished seqId=0
+04-06 14:33:13.035 17632 17632 I InsetsSourceConsumer: applyRequestedVisibilityToControl: visible=true, type=statusBars, host=app.find.mobile/app.find.mobile.MainActivity
+04-06 14:33:13.035 17632 17632 I InsetsSourceConsumer: applyRequestedVisibilityToControl: visible=true, type=navigationBars, host=app.find.mobile/app.find.mobile.MainActivity
+04-06 14:33:13.036 17632 17632 I VRI[MainActivity]@312e1d5: onDisplayChanged oldDisplayState=2 newDisplayState=2
+04-06 14:33:13.036 17632 17632 I VRI[MainActivity]@312e1d5: onDisplayChanged oldDisplayState=2 newDisplayState=2
+04-06 14:33:13.052 17632 17632 D VRI[MainActivity]@312e1d5: mThreadedRenderer.initializeIfNeeded()#2 mSurface={isValid=true 0xb4000075ce091cd0}
+04-06 14:33:13.053 17632 17632 D InputMethodManagerUtils: startInputInner - Id : 0
+04-06 14:33:13.053 17632 17632 I InputMethodManager: startInputInner - IInputMethodManagerGlobalInvoker.startInputOrWindowGainedFocus
+04-06 14:33:13.064 17632 17632 I InputMethodManager: handleMessage: setImeVisibility visible=false
+04-06 14:33:13.064 17632 17632 D InsetsController: hide(ime(), fromIme=false)
+04-06 14:33:13.064 17632 17632 I ImeTracker: app.find.mobile:55ccc24d: onCancelled at PHASE_CLIENT_ALREADY_HIDDEN
+04-06 14:33:13.079 17632 14279 D InputTransport: Input channel constructed: 'ClientS', fd=160
+04-06 14:33:15.914 17632 17632 W unknown:BridgelessReact: ReactHost{0}.onHostPause(activity)
+04-06 14:33:15.914 17632 17632 W unknown:BridgelessReact: ReactHost{0}.ReactContext.onHostPause()
+04-06 14:33:15.932 17632 13016 D HWUI    : CacheManager::trimMemory(20)
+04-06 14:33:15.941 17632 17632 I ImeFocusController: onPreWindowFocus: skipped hasWindowFocus=false mHasImeFocus=true
+04-06 14:33:15.941 17632 17632 I ImeFocusController: onPostWindowFocus: skipped hasWindowFocus=false mHasImeFocus=true
+04-06 14:33:15.943 17632 17632 I VRI[MainActivity]@312e1d5: handleAppVisibility mAppVisible = true visible = false
+04-06 14:33:15.943 17632 17632 D VRI[MainActivity]@312e1d5: visibilityChanged oldVisibility=true newVisibility=false
+04-06 14:33:15.967 17632 13016 D HWUI    : CacheManager::trimMemory(20)
+04-06 14:33:15.976 17632 17632 I VRI[MainActivity]@312e1d5: Relayout returned: old=(0,0,1440,3120) new=(0,0,1440,3120) relayoutAsync=false req=(1440,3120)8 dur=7 res=0x2 s={false 0x0} ch=true seqId=0
+04-06 14:33:15.977 17632 17632 D VRI[MainActivity]@312e1d5: Not drawing due to not visible. Reason=!mAppVisible && !mForceDecorViewVisibility
+04-06 14:33:15.977 17632 17632 I VRI[MainActivity]@312e1d5: onDisplayChanged oldDisplayState=2 newDisplayState=1
+04-06 14:33:15.978 17632 17632 I VRI[MainActivity]@312e1d5: stopped(true) old = false
+04-06 14:33:15.978 17632 17632 D VRI[MainActivity]@312e1d5: WindowStopped on app.find.mobile/app.find.mobile.MainActivity set to true
+04-06 14:33:15.978 17632 13016 D HWUI    : CacheManager::trimMemory(20)
+04-06 14:33:30.431 17632 17632 I VRI[MainActivity]@312e1d5: onDisplayChanged oldDisplayState=1 newDisplayState=2
+04-06 14:33:36.813 17632 17632 I VRI[MainActivity]@312e1d5: onDisplayChanged oldDisplayState=2 newDisplayState=1
+04-06 14:33:53.677 17632 17632 I VRI[MainActivity]@312e1d5: onDisplayChanged oldDisplayState=1 newDisplayState=2
+04-06 14:33:57.803 17632 17632 D InputTransport: Input channel destroyed: 'ClientS', fd=160
+04-06 14:34:08.302 17632 17632 I VRI[MainActivity]@312e1d5: onDisplayChanged oldDisplayState=2 newDisplayState=1
+04-06 14:34:20.407 17632 17632 I VRI[MainActivity]@312e1d5: onDisplayChanged oldDisplayState=1 newDisplayState=2
+04-06 14:34:21.671 17632 17632 I VRI[MainActivity]@312e1d5: onDisplayChanged oldDisplayState=2 newDisplayState=1
+04-06 14:34:34.857 17632 17632 I VRI[MainActivity]@312e1d5: onDisplayChanged oldDisplayState=1 newDisplayState=2
+04-06 14:34:35.155 17632 17632 I VRI[MainActivity]@312e1d5: handleAppVisibility mAppVisible = false visible = true
+04-06 14:34:35.186 17632 17632 I VRI[MainActivity]@312e1d5: stopped(false) old = true
+04-06 14:34:35.186 17632 17632 D VRI[MainActivity]@312e1d5: WindowStopped on app.find.mobile/app.find.mobile.MainActivity set to false
+04-06 14:34:35.209 17632 17632 D ViewRootImpl: Skipping stats log for color mode
+04-06 14:34:35.251 17632 17632 W WindowOnBackDispatcher: OnBackInvokedCallback is not enabled for the application.
+04-06 14:34:35.251 17632 17632 W WindowOnBackDispatcher: Set 'android:enableOnBackInvokedCallback="true"' in the application manifest.
+04-06 14:34:35.363 17632 17632 W unknown:BridgelessReact: ReactHost{0}.onHostResume(activity)
+04-06 14:34:35.367 17632 17632 W unknown:BridgelessReact: ReactHost{0}.ReactContext.onHostResume()
+04-06 14:34:35.393 17632 17632 W libc    : Access denied finding property "vendor.display.enable_optimal_refresh_rate"
+04-06 14:34:35.393 17632 17632 I BufferQueueProducer: [](id:44e000000002,api:0,p:114,c:17632) setDequeueTimeout:2077252342
+04-06 14:34:35.394 17632 17632 I BLASTBufferQueue_Java: new BLASTBufferQueue, mName= VRI[MainActivity]@312e1d5 mNativeObject= 0xb40000754e0ac3f0 caller= android.view.ViewRootImpl.updateBlastSurfaceIfNeeded:3585 android.view.ViewRootImpl.relayoutWindow:11685 android.view.ViewRootImpl.performTraversals:4804 android.view.ViewRootImpl.doTraversal:3924 android.view.ViewRootImpl$TraversalRunnable.run:12903 android.view.Choreographer$CallbackRecord.run:1901 android.view.Choreographer$CallbackRecord.run:1910 android.view.Choreographer.doCallbacks:1367 android.view.Choreographer.doFrame:1292 android.view.Choreographer$FrameDisplayEventReceiver.run:1870 
+04-06 14:34:35.394 17632 17632 I BLASTBufferQueue_Java: update, w= 1440 h= 3120 mName = VRI[MainActivity]@312e1d5 mNativeObject= 0xb40000754e0ac3f0 sc.mNativeObject= 0xb4000073fe077c90 format= -1 caller= android.view.ViewRootImpl.updateBlastSurfaceIfNeeded:3590 android.view.ViewRootImpl.relayoutWindow:11685 android.view.ViewRootImpl.performTraversals:4804 android.view.ViewRootImpl.doTraversal:3924 android.view.ViewRootImpl$TraversalRunnable.run:12903 android.view.Choreographer$CallbackRecord.run:1901 
+04-06 14:34:35.394 17632 17632 W libc    : Access denied finding property "vendor.display.enable_optimal_refresh_rate"
+04-06 14:34:35.395 17632 17632 I VRI[MainActivity]@312e1d5: Relayout returned: old=(0,0,1440,3120) new=(0,0,1440,3120) relayoutAsync=false req=(1440,3120)0 dur=3 res=0x3 s={true 0xb4000075ce08fca0} ch=true seqId=0
+04-06 14:34:35.395 17632 17632 D VRI[MainActivity]@312e1d5: mThreadedRenderer.initialize() mSurface={isValid=true 0xb4000075ce08fca0} hwInitialized=true
+04-06 14:34:35.395 17632 17632 D VRI[MainActivity]@312e1d5: reportNextDraw android.view.ViewRootImpl.performTraversals:5443 android.view.ViewRootImpl.doTraversal:3924 android.view.ViewRootImpl$TraversalRunnable.run:12903 android.view.Choreographer$CallbackRecord.run:1901 android.view.Choreographer$CallbackRecord.run:1910 
+04-06 14:34:35.396 17632 17632 D VRI[MainActivity]@312e1d5: Setup new sync=wmsSync-VRI[MainActivity]@312e1d5#4
+04-06 14:34:35.396 17632 17632 I VRI[MainActivity]@312e1d5: Creating new active sync group VRI[MainActivity]@312e1d5#5
+04-06 14:34:35.396 17632 17632 D VRI[MainActivity]@312e1d5: Start draw after previous draw not visible
+04-06 14:34:35.396 17632 17632 D VRI[MainActivity]@312e1d5: registerCallbacksForSync syncBuffer=false
+04-06 14:34:35.405 17632 13069 D VRI[MainActivity]@312e1d5: Received frameDrawingCallback syncResult=0 frameNum=1.
+04-06 14:34:35.405 17632 13069 I VRI[MainActivity]@312e1d5: mWNT: t=0xb40000744e0f9510 mBlastBufferQueue=0xb40000754e0ac3f0 fn= 1 HdrRenderState mRenderHdrSdrRatio=1.0 caller= android.view.ViewRootImpl$12.onFrameDraw:15441 android.view.ThreadedRenderer$1.onFrameDraw:718 <bottom of call stack> 
+04-06 14:34:35.405 17632 13069 I VRI[MainActivity]@312e1d5: Setting up sync and frameCommitCallback
+04-06 14:34:35.437 17632 13016 W qdgralloc: getInterlacedFlag: getMetaData returned 3, defaulting to interlaced_flag = 0
+04-06 14:34:35.441 17632 13016 I BLASTBufferQueue: [VRI[MainActivity]@312e1d5#2](f:0,a:0,s:0) onFrameAvailable the first frame is available
+04-06 14:34:35.441 17632 13016 I SurfaceComposerClient: apply transaction with the first frame. layerId: 5599, bufferData(ID: 75728863363080, frameNumber: 1)
+04-06 14:34:35.442 17632 13016 I VRI[MainActivity]@312e1d5: Received frameCommittedCallback lastAttemptedDrawFrameNum=1 didProduceBuffer=true
+04-06 14:34:35.442 17632 17632 D VRI[MainActivity]@312e1d5: reportDrawFinished seqId=0
+04-06 14:34:35.442 17632 17632 I VRI[MainActivity]@312e1d5: handleResized, frames=ClientWindowFrames{frame=[0,0][1440,3120] display=[0,0][1440,3120] parentFrame=[0,0][0,0]} displayId=0 dragResizing=false compatScale=1.0 frameChanged=false attachedFrameChanged=false configChanged=false displayChanged=false compatScaleChanged=false dragResizingChanged=false
+04-06 14:34:35.443 17632 17632 I VRI[MainActivity]@312e1d5: handleResized, frames=ClientWindowFrames{frame=[0,0][1440,3120] display=[0,0][1440,3120] parentFrame=[0,0][0,0]} displayId=0 dragResizing=false compatScale=1.0 frameChanged=false attachedFrameChanged=false configChanged=false displayChanged=false compatScaleChanged=false dragResizingChanged=false
+04-06 14:34:35.514 17632 17632 I InsetsSourceConsumer: applyRequestedVisibilityToControl: visible=true, type=statusBars, host=app.find.mobile/app.find.mobile.MainActivity
+04-06 14:34:35.514 17632 17632 I InsetsSourceConsumer: applyRequestedVisibilityToControl: visible=true, type=navigationBars, host=app.find.mobile/app.find.mobile.MainActivity
+04-06 14:34:35.535 17632 17632 D VRI[MainActivity]@312e1d5: mThreadedRenderer.initializeIfNeeded()#2 mSurface={isValid=true 0xb4000075ce08fca0}
+04-06 14:34:35.537 17632 17632 D InputMethodManagerUtils: startInputInner - Id : 0
+04-06 14:34:35.537 17632 17632 I InputMethodManager: startInputInner - IInputMethodManagerGlobalInvoker.startInputOrWindowGainedFocus
+04-06 14:34:35.539 17632 17632 I InputMethodManager: handleMessage: setImeVisibility visible=false
+04-06 14:34:35.539 17632 17632 D InsetsController: hide(ime(), fromIme=false)
+04-06 14:34:35.539 17632 17632 I ImeTracker: app.find.mobile:57f531bd: onCancelled at PHASE_CLIENT_ALREADY_HIDDEN
+04-06 14:34:35.549 17632 17642 D InputTransport: Input channel constructed: 'ClientS', fd=162
+04-06 14:34:36.084 17632 17632 I VRI[MainActivity]@312e1d5: ViewPostIme pointer 0
+04-06 14:34:36.092 17632 17632 I VRI[MainActivity]@312e1d5: call setFrameRateCategory for touch hint category=high hint, reason=touch, vri=VRI[MainActivity]@312e1d5
+04-06 14:34:36.162 17632 17632 W unknown:ReactNative: Can't cancel already finished gesture. Is a child View trying to start a gesture from an UP/CANCEL event?
+04-06 14:34:36.335 17632 17632 I ImeFocusController: onPreWindowFocus: skipped hasWindowFocus=false mHasImeFocus=true
+04-06 14:34:36.336 17632 17632 I ImeFocusController: onPostWindowFocus: skipped hasWindowFocus=false mHasImeFocus=true
+04-06 14:34:37.120 17632 17632 W unknown:BridgelessReact: ReactHost{0}.onUserLeaveHint(activity)
+04-06 14:34:37.121 17632 17632 W unknown:BridgelessReact: ReactHost{0}.onHostPause(activity)
+04-06 14:34:37.121 17632 17632 W unknown:BridgelessReact: ReactHost{0}.ReactContext.onHostPause()
+04-06 14:34:37.124 17632 17632 I VRI[MainActivity]@312e1d5: handleAppVisibility mAppVisible = true visible = false
+04-06 14:34:37.124 17632 17632 D VRI[MainActivity]@312e1d5: visibilityChanged oldVisibility=true newVisibility=false
+04-06 14:34:37.135 17632 13016 D HWUI    : CacheManager::trimMemory(20)
+04-06 14:34:37.142 17632 17632 I VRI[MainActivity]@312e1d5: Relayout returned: old=(0,0,1440,3120) new=(0,0,1440,3120) relayoutAsync=false req=(1440,3120)8 dur=3 res=0x2 s={false 0x0} ch=true seqId=0
+04-06 14:34:37.142 17632 17632 D VRI[MainActivity]@312e1d5: Not drawing due to not visible. Reason=!mAppVisible && !mForceDecorViewVisibility
+04-06 14:34:37.146 17632 13016 D HWUI    : CacheManager::trimMemory(20)
+04-06 14:34:37.147 17632 17632 I VRI[MainActivity]@312e1d5: stopped(true) old = false
+04-06 14:34:37.147 17632 17632 D VRI[MainActivity]@312e1d5: WindowStopped on app.find.mobile/app.find.mobile.MainActivity set to true
+04-06 14:34:37.148 17632 13016 D HWUI    : CacheManager::trimMemory(20)
+04-06 14:34:37.155 17632 17632 D InputTransport: Input channel destroyed: 'ClientS', fd=162
+04-06 14:34:37.159 17632 17632 D BBA2    : setIsFg isFg = false; delayValue 3999ms
+04-06 14:35:37.135 17632 17642 D Choreographer: BBA2 receive callback when in bg : 4
+04-06 14:35:37.172 17632 13016 D HWUI    : CacheManager::trimMemory(40)
+04-06 14:36:07.031 17632 17632 I VRI[MainActivity]@312e1d5: handleAppVisibility mAppVisible = false visible = true
+04-06 14:36:07.034 17632 17632 I VRI[MainActivity]@312e1d5: stopped(false) old = true
+04-06 14:36:07.037 17632 17632 D VRI[MainActivity]@312e1d5: WindowStopped on app.find.mobile/app.find.mobile.MainActivity set to false
+04-06 14:36:07.038 17632 17632 D ViewRootImpl: Skipping stats log for color mode
+04-06 14:36:07.066 17632 13016 I AdrenoVK-0: QUALCOMM build          : c81b28e1a5, I5a61fcf667
+04-06 14:36:07.066 17632 13016 I AdrenoVK-0: Build Date              : 06/20/25
+04-06 14:36:07.066 17632 13016 I AdrenoVK-0: Shader Compiler Version : E031.45.02.26
+04-06 14:36:07.066 17632 13016 I AdrenoVK-0: Local Branch            : 
+04-06 14:36:07.066 17632 13016 I AdrenoVK-0: Remote Branch           : refs/tags/AU_LINUX_ANDROID_LA.VENDOR.14.3.0.11.00.00.973.948
+04-06 14:36:07.066 17632 13016 I AdrenoVK-0: Remote Branch           : NONE
+04-06 14:36:07.066 17632 13016 I AdrenoVK-0: Reconstruct Branch      : NOTHING
+04-06 14:36:07.066 17632 13016 I AdrenoVK-0: Build Config            : S P 16.1.2 AArch64
+04-06 14:36:07.066 17632 13016 I AdrenoVK-0: Driver Path             : /vendor/lib64/hw/vulkan.adreno.so
+04-06 14:36:07.066 17632 13016 I AdrenoVK-0: Driver Version          : 0762.39
+04-06 14:36:07.066 17632 13016 I AdrenoVK-0: PFP                     : 0x01520181
+04-06 14:36:07.066 17632 13016 I AdrenoVK-0: ME                      : 0x01520023
+04-06 14:36:07.066 17632 13016 I AdrenoVK-0: Application Name    : android framework
+04-06 14:36:07.066 17632 13016 I AdrenoVK-0: Application Version : 0x00000000
+04-06 14:36:07.066 17632 13016 I AdrenoVK-0: Engine Name         : android framework
+04-06 14:36:07.066 17632 13016 I AdrenoVK-0: Engine Version      : 0x00000000
+04-06 14:36:07.066 17632 13016 I AdrenoVK-0: Api Version         : 0x00401000
+04-06 14:36:07.082 17632 17632 W WindowOnBackDispatcher: OnBackInvokedCallback is not enabled for the application.
+04-06 14:36:07.082 17632 17632 W WindowOnBackDispatcher: Set 'android:enableOnBackInvokedCallback="true"' in the application manifest.
+04-06 14:36:07.104 17632 17632 W unknown:BridgelessReact: ReactHost{0}.onHostResume(activity)
+04-06 14:36:07.107 17632 17632 W unknown:BridgelessReact: ReactHost{0}.ReactContext.onHostResume()
+04-06 14:36:07.146 17632 17632 I InsetsSourceConsumer: applyRequestedVisibilityToControl: visible=true, type=statusBars, host=app.find.mobile/app.find.mobile.MainActivity
+04-06 14:36:07.146 17632 17632 I InsetsSourceConsumer: applyRequestedVisibilityToControl: visible=true, type=navigationBars, host=app.find.mobile/app.find.mobile.MainActivity
+04-06 14:36:07.147 17632 17632 W libc    : Access denied finding property "vendor.display.enable_optimal_refresh_rate"
+04-06 14:36:07.147 17632 17632 I BufferQueueProducer: [](id:44e000000003,api:0,p:0,c:17632) setDequeueTimeout:2077252342
+04-06 14:36:07.147 17632 17632 I BLASTBufferQueue_Java: new BLASTBufferQueue, mName= VRI[MainActivity]@312e1d5 mNativeObject= 0xb40000754e0ac3f0 caller= android.view.ViewRootImpl.updateBlastSurfaceIfNeeded:3585 android.view.ViewRootImpl.relayoutWindow:11685 android.view.ViewRootImpl.performTraversals:4804 android.view.ViewRootImpl.doTraversal:3924 android.view.ViewRootImpl$TraversalRunnable.run:12903 android.view.Choreographer$CallbackRecord.run:1901 android.view.Choreographer$CallbackRecord.run:1910 android.view.Choreographer.doCallbacks:1367 android.view.Choreographer.doFrame:1292 android.view.Choreographer$FrameDisplayEventReceiver.run:1870 
+04-06 14:36:07.147 17632 17632 I BLASTBufferQueue_Java: update, w= 1440 h= 3120 mName = VRI[MainActivity]@312e1d5 mNativeObject= 0xb40000754e0ac3f0 sc.mNativeObject= 0xb4000073fe07a2d0 format= -1 caller= android.view.ViewRootImpl.updateBlastSurfaceIfNeeded:3590 android.view.ViewRootImpl.relayoutWindow:11685 android.view.ViewRootImpl.performTraversals:4804 android.view.ViewRootImpl.doTraversal:3924 android.view.ViewRootImpl$TraversalRunnable.run:12903 android.view.Choreographer$CallbackRecord.run:1901 
+04-06 14:36:07.147 17632 17632 W libc    : Access denied finding property "vendor.display.enable_optimal_refresh_rate"
+04-06 14:36:07.148 17632 17632 I VRI[MainActivity]@312e1d5: Relayout returned: old=(0,0,1440,3120) new=(0,0,1440,3120) relayoutAsync=false req=(1440,3120)0 dur=3 res=0x3 s={true 0xb4000075ce0a6b90} ch=true seqId=0
+04-06 14:36:07.148 17632 17632 D VRI[MainActivity]@312e1d5: mThreadedRenderer.initialize() mSurface={isValid=true 0xb4000075ce0a6b90} hwInitialized=true
+04-06 14:36:07.151 17632 17632 D VRI[MainActivity]@312e1d5: reportNextDraw android.view.ViewRootImpl.performTraversals:5443 android.view.ViewRootImpl.doTraversal:3924 android.view.ViewRootImpl$TraversalRunnable.run:12903 android.view.Choreographer$CallbackRecord.run:1901 android.view.Choreographer$CallbackRecord.run:1910 
+04-06 14:36:07.154 17632 17632 D VRI[MainActivity]@312e1d5: Setup new sync=wmsSync-VRI[MainActivity]@312e1d5#6
+04-06 14:36:07.154 17632 17632 I VRI[MainActivity]@312e1d5: Creating new active sync group VRI[MainActivity]@312e1d5#7
+04-06 14:36:07.154 17632 17632 D VRI[MainActivity]@312e1d5: Start draw after previous draw not visible
+04-06 14:36:07.154 17632 17632 D VRI[MainActivity]@312e1d5: registerCallbacksForSync syncBuffer=false
+04-06 14:36:07.174 17632 13069 D VRI[MainActivity]@312e1d5: Received frameDrawingCallback syncResult=0 frameNum=1.
+04-06 14:36:07.174 17632 13069 I VRI[MainActivity]@312e1d5: mWNT: t=0xb40000744e0c6590 mBlastBufferQueue=0xb40000754e0ac3f0 fn= 1 HdrRenderState mRenderHdrSdrRatio=1.0 caller= android.view.ViewRootImpl$12.onFrameDraw:15441 android.view.ThreadedRenderer$1.onFrameDraw:718 <bottom of call stack> 
+04-06 14:36:07.174 17632 13069 I VRI[MainActivity]@312e1d5: Setting up sync and frameCommitCallback
+04-06 14:36:07.174 17632 13016 W qdgralloc: getInterlacedFlag: getMetaData returned 3, defaulting to interlaced_flag = 0
+04-06 14:36:07.182 17632 13016 I BLASTBufferQueue: [VRI[MainActivity]@312e1d5#3](f:0,a:0,s:0) onFrameAvailable the first frame is available
+04-06 14:36:07.182 17632 13016 I SurfaceComposerClient: apply transaction with the first frame. layerId: 5678, bufferData(ID: 75728863363087, frameNumber: 1)
+04-06 14:36:07.183 17632 13016 I VRI[MainActivity]@312e1d5: Received frameCommittedCallback lastAttemptedDrawFrameNum=1 didProduceBuffer=true
+04-06 14:36:07.183 17632 17632 D VRI[MainActivity]@312e1d5: reportDrawFinished seqId=0
+04-06 14:36:07.184 17632 17632 I VRI[MainActivity]@312e1d5: onDisplayChanged oldDisplayState=2 newDisplayState=2
+04-06 14:36:07.184 17632 17632 I VRI[MainActivity]@312e1d5: onDisplayChanged oldDisplayState=2 newDisplayState=2
+04-06 14:36:07.203 17632 17632 D VRI[MainActivity]@312e1d5: mThreadedRenderer.initializeIfNeeded()#2 mSurface={isValid=true 0xb4000075ce0a6b90}
+04-06 14:36:07.204 17632 17632 D InputMethodManagerUtils: startInputInner - Id : 0
+04-06 14:36:07.204 17632 17632 I InputMethodManager: startInputInner - IInputMethodManagerGlobalInvoker.startInputOrWindowGainedFocus
+04-06 14:36:07.205 17632 17632 I InputMethodManager: handleMessage: setImeVisibility visible=false
+04-06 14:36:07.205 17632 17632 D InsetsController: hide(ime(), fromIme=false)
+04-06 14:36:07.205 17632 17632 I ImeTracker: app.find.mobile:fe4f25b8: onCancelled at PHASE_CLIENT_ALREADY_HIDDEN
+04-06 14:36:07.206 17632 13081 D InputTransport: Input channel constructed: 'ClientS', fd=160
+04-06 14:36:07.470 17632 17632 I VRI[MainActivity]@312e1d5: ViewPostIme pointer 0
+04-06 14:36:07.477 17632 17632 I VRI[MainActivity]@312e1d5: call setFrameRateCategory for touch hint category=high hint, reason=touch, vri=VRI[MainActivity]@312e1d5
+04-06 14:36:07.569 17632 17632 I VRI[MainActivity]@312e1d5: ViewPostIme pointer 1
+04-06 14:36:07.680 17632 13078 I ReactNativeJS: '[ROUTE] useProtectedRoute:', { isLoading: false,
+04-06 14:36:07.680 17632 13078 I ReactNativeJS:   isAuthenticated: true,
+04-06 14:36:07.680 17632 13078 I ReactNativeJS:   needsOnboarding: false,
+04-06 14:36:07.680 17632 13078 I ReactNativeJS:   segments: '(tabs)/strangers' }
+04-06 14:36:07.680 17632 13078 I ReactNativeJS: [ROUTE] -> No redirect needed
+04-06 14:36:07.697 17632 13016 W qdgralloc: getInterlacedFlag: getMetaData returned 3, defaulting to interlaced_flag = 0
+04-06 14:36:10.571 17632 17632 I VRI[MainActivity]@312e1d5: call setFrameRateCategory for touch hint category=no preference, reason=boost timeout, vri=VRI[MainActivity]@312e1d5
+04-06 14:36:11.593 17632 13016 W qdgralloc: getInterlacedFlag: getMetaData returned 3, defaulting to interlaced_flag = 0
+04-06 14:36:42.881 17632 17632 I VRI[MainActivity]@312e1d5: ViewPostIme pointer 0
+04-06 14:36:42.888 17632 17632 I VRI[MainActivity]@312e1d5: call setFrameRateCategory for touch hint category=high hint, reason=touch, vri=VRI[MainActivity]@312e1d5
+04-06 14:36:42.968 17632 17632 W unknown:ReactNative: Can't cancel already finished gesture. Is a child View trying to start a gesture from an UP/CANCEL event?
+04-06 14:36:42.995 17632 17632 I ImeFocusController: onPreWindowFocus: skipped hasWindowFocus=false mHasImeFocus=true
+04-06 14:36:42.995 17632 17632 I ImeFocusController: onPostWindowFocus: skipped hasWindowFocus=false mHasImeFocus=true
+04-06 14:36:43.846 17632 17632 W unknown:BridgelessReact: ReactHost{0}.onUserLeaveHint(activity)
+04-06 14:36:43.846 17632 17632 W unknown:BridgelessReact: ReactHost{0}.onHostPause(activity)
+04-06 14:36:43.846 17632 17632 W unknown:BridgelessReact: ReactHost{0}.ReactContext.onHostPause()
+04-06 14:36:43.852 17632 17632 I VRI[MainActivity]@312e1d5: handleAppVisibility mAppVisible = true visible = false
+04-06 14:36:43.852 17632 17632 D VRI[MainActivity]@312e1d5: visibilityChanged oldVisibility=true newVisibility=false
+04-06 14:36:43.857 17632 13016 D HWUI    : CacheManager::trimMemory(20)
+04-06 14:36:43.860 17632 17632 I VRI[MainActivity]@312e1d5: Relayout returned: old=(0,0,1440,3120) new=(0,0,1440,3120) relayoutAsync=false req=(1440,3120)8 dur=1 res=0x2 s={false 0x0} ch=true seqId=0
+04-06 14:36:43.860 17632 17632 D VRI[MainActivity]@312e1d5: Not drawing due to not visible. Reason=!mAppVisible && !mForceDecorViewVisibility
+04-06 14:36:43.860 17632 17632 I VRI[MainActivity]@312e1d5: stopped(true) old = false
+04-06 14:36:43.860 17632 17632 D VRI[MainActivity]@312e1d5: WindowStopped on app.find.mobile/app.find.mobile.MainActivity set to true
+04-06 14:36:43.860 17632 13016 D HWUI    : CacheManager::trimMemory(20)
+04-06 14:36:43.864 17632 13016 D HWUI    : CacheManager::trimMemory(20)
+04-06 14:36:43.872 17632 17632 D BBA2    : setIsFg isFg = false; delayValue 3999ms
+04-06 14:36:43.875 17632 17632 D InputTransport: Input channel destroyed: 'ClientS', fd=160
+04-06 14:37:18.381 17632 20735 D Choreographer: BBA2 receive callback when in bg : 4
+04-06 14:37:18.388 17632 13016 D HWUI    : CacheManager::trimMemory(40)

@@ -4,7 +4,7 @@
  */
 
 import { palette } from '@/constants/Colors';
-import type { ChatMessage, FriendChatMessage, ReactionEmoji, ReactionSummary } from '@/lib/types';
+import type { GroupMessage, PersonalMessage, ReactionEmoji, ReactionSummary } from '@/lib/types';
 import { REACTION_EMOJI } from '@/lib/types';
 import React from 'react';
 import {
@@ -23,6 +23,7 @@ interface ReactionPickerProps {
   onSelect: (emoji: ReactionEmoji) => void;
   onEdit?: () => void; // only for own messages
   onReply?: () => void;
+  onReport?: () => void; // only for other users' messages
   onClose: () => void;
   colors: Record<string, string>;
 }
@@ -32,6 +33,7 @@ export function ReactionPicker({
   onSelect,
   onEdit,
   onReply,
+  onReport,
   onClose,
   colors,
 }: ReactionPickerProps) {
@@ -52,7 +54,7 @@ export function ReactionPicker({
               </Pressable>
             ))}
           </View>
-          {(onReply || onEdit) && (
+          {(onReply || onEdit || onReport) && (
             <View style={[styles.pickerActions, { borderTopColor: colors.border ?? '#E8E5E0' }]}>
               {onReply && (
                 <Pressable
@@ -68,6 +70,14 @@ export function ReactionPicker({
                   onPress={() => { onEdit(); onClose(); }}
                 >
                   <Text style={[styles.pickerActionText, { color: colors.textPrimary ?? '#1A1A1A' }]}>Edit</Text>
+                </Pressable>
+              )}
+              {onReport && (
+                <Pressable
+                  style={styles.pickerActionBtn}
+                  onPress={() => { onReport(); onClose(); }}
+                >
+                  <Text style={[styles.pickerActionText, { color: '#E53935' }]}>Report</Text>
                 </Pressable>
               )}
             </View>
@@ -116,7 +126,7 @@ export function ReactionBadges({ reactions, onToggle, colors }: ReactionBadgesPr
 // Shown above the text input when the user is replying to a message.
 
 interface ReplyPreviewBarProps {
-  replyTo: ChatMessage | FriendChatMessage;
+  replyTo: GroupMessage | PersonalMessage;
   senderName: string;
   onDismiss: () => void;
   colors: Record<string, string>;

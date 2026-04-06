@@ -3,17 +3,17 @@
 // ============================================================
 
 import type {
-    ChatMessage,
     Find,
-    FriendChatMessage,
-    FriendGroup,
-    FriendGroupMember,
-    FriendSession,
+    FindGroup,
+    FindGroupMember,
     Friendship,
-    Group,
-    GroupMember,
+    GroupMessage,
     Interest,
-    PastSession,
+    PastGroupSession,
+    PersonalGroup,
+    PersonalGroupMember,
+    PersonalMessage,
+    PersonalSession,
     Profile
 } from '@/lib/types';
 
@@ -37,7 +37,7 @@ export const demoProfile: Profile = {
   reputation_score: 42,
   is_access_gated: false,
   onboarding_completed: true,
-  strangers_intro_seen: true,
+  groups_intro_seen: true,
   created_at: days(30),
 };
 
@@ -56,7 +56,7 @@ export const demoInterests: Interest[] = [
 ];
 
 // ---- Group members (strangers) ----
-export const demoMembers: GroupMember[] = [
+export const demoMembers: FindGroupMember[] = [
   { id: 'demo-user-0002', first_name: 'Sarah', last_name: '', avatar_url: null },
   { id: 'demo-user-0003', first_name: 'Marcus', last_name: '', avatar_url: null },
 ];
@@ -81,7 +81,7 @@ export const demoTodayFind: Find = {
 };
 
 // ---- Today's Group ----
-export const demoTodayGroup: Group = {
+export const demoTodayGroup: FindGroup = {
   id: id(100),
   find_id: id(1),
   members: [
@@ -94,7 +94,7 @@ export const demoTodayGroup: Group = {
 };
 
 // ---- Chat messages ----
-export const demoChatMessages: ChatMessage[] = [
+export const demoGroupMessages: GroupMessage[] = [
   {
     id: id(200),
     group_id: id(100),
@@ -134,7 +134,7 @@ export const demoChatMessages: ChatMessage[] = [
 ];
 
 // ---- Past sessions ----
-export const demoPastSessions: PastSession[] = [
+export const demoPastSessions: PastGroupSession[] = [
   {
     id: id(300),
     find: {
@@ -225,7 +225,7 @@ export const demoPastSessions: PastSession[] = [
 ];
 
 // ---- Friend members ----
-export const demoFriendMembers: FriendGroupMember[] = [
+export const demoPersonalMembers: PersonalGroupMember[] = [
   { id: 'demo-user-0010', first_name: 'Alex', last_name: '', avatar_url: null, invite_status: 'joined' },
   { id: 'demo-user-0011', first_name: 'Priya', last_name: '', avatar_url: null, invite_status: 'joined' },
 ];
@@ -249,7 +249,7 @@ export const demoFriendships: Friendship[] = [
       reputation_score: 30,
       is_access_gated: false,
       onboarding_completed: true,
-      strangers_intro_seen: true,
+      groups_intro_seen: true,
       created_at: days(30),
     },
   },
@@ -270,14 +270,14 @@ export const demoFriendships: Friendship[] = [
       reputation_score: 55,
       is_access_gated: false,
       onboarding_completed: true,
-      strangers_intro_seen: true,
+      groups_intro_seen: true,
       created_at: days(25),
     },
   },
 ];
 
 // ---- Today's Friend Find ----
-export const demoTodayFriendFind: Find = {
+export const demoTodayPersonalFind: Find = {
   id: id(5),
   title: 'The Friendship Paradox: Why Your Friends Have More Friends Than You',
   url: 'https://www.quantamagazine.org/the-friendship-paradox-20230501/',
@@ -295,19 +295,19 @@ export const demoTodayFriendFind: Find = {
 };
 
 // ---- Today's Friend Group ----
-export const demoTodayFriendGroup: FriendGroup = {
+export const demoTodayPersonalGroup: PersonalGroup = {
   id: id(500),
   find_id: id(5),
   creator_id: DEMO_USER_ID,
   members: [
     { id: DEMO_USER_ID, first_name: 'Jalen', last_name: '', avatar_url: null, invite_status: 'joined' },
-    ...demoFriendMembers,
+    ...demoPersonalMembers,
   ],
   created_at: hours(2),
 };
 
 // ---- Friend chat messages ----
-export const demoFriendChatMessages: FriendChatMessage[] = [
+export const demoPersonalMessages: PersonalMessage[] = [
   {
     id: id(600),
     group_id: id(500),
@@ -347,7 +347,7 @@ export const demoFriendChatMessages: FriendChatMessage[] = [
 ];
 
 // ---- Past friend sessions ----
-export const demoPastFriendSessions: FriendSession[] = [
+export const demoPastPersonalSessions: PersonalSession[] = [
   {
     id: id(700),
     find: {

@@ -4,7 +4,7 @@ import Colors, { palette } from '@/constants/Colors';
 import { useAuth } from '@/lib/auth';
 import { formatDisplayName } from '@/lib/format-name';
 import { usePastSessions, useTodayFind, useTodayGroup } from '@/lib/queries/finds';
-import type { PastSession } from '@/lib/types';
+import type { PastGroupSession } from '@/lib/types';
 import { CATEGORY_META, CONTENT_TYPES } from '@/lib/types';
 import { router } from 'expo-router';
 import {
@@ -80,7 +80,7 @@ export default function TodayScreen() {
             <Text style={[styles.typeIcon, { color: palette[typeInfo.color] }]}>{typeInfo.icon}</Text>
             <Text style={[styles.typeLabel, { color: palette[typeInfo.color] }]}>{typeInfo.label}</Text>
           </View>
-          <Text style={[styles.sourceName, { color: colors.textTertiary }]}>{activeFind.source_name}</Text>
+          <Text style={[styles.sourceName, { color: colors.textTertiary }]}>{find.source_name}</Text>
         </View>
 
         {/* Title */}
@@ -89,7 +89,7 @@ export default function TodayScreen() {
         {/* Read button */}
         <Pressable
           style={[styles.readButton, { backgroundColor: palette.accent }]}
-          onPress={() => router.push(`/find/${find.id}?mode=strangers` as any)}
+          onPress={() => router.push(`/find/${find.id}?mode=groups` as any)}
         >
           <Text style={styles.readButtonText}>
             {find.content_type === 'video' ? 'Watch' : find.content_type === 'podcast' ? 'Listen' : 'Read'}
@@ -144,7 +144,7 @@ export default function TodayScreen() {
         <View style={styles.historySection}>
           <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Past finds</Text>
           {pastSessions!.map((session) => (
-            <StrangerSessionCard key={session.id} session={session} colors={colors} />
+            <GroupSessionCard key={session.id} session={session} colors={colors} />
           ))}
         </View>
       )}
@@ -153,9 +153,9 @@ export default function TodayScreen() {
   );
 }
 
-// ─── Stranger session history card ──────────────────────────
+// ─── Group session history card ──────────────────────────────
 
-function StrangerSessionCard({ session, colors }: { session: PastSession; colors: any }) {
+function GroupSessionCard({ session, colors }: { session: PastGroupSession; colors: any }) {
   const typeInfo = CONTENT_TYPES[session.find.content_type];
   const dateStr = new Date(session.date).toLocaleDateString('en-US', {
     month: 'short',
@@ -169,7 +169,7 @@ function StrangerSessionCard({ session, colors }: { session: PastSession; colors
   return (
     <Pressable
       style={[styles.sessionCard, { backgroundColor: colors.bgSecondary, borderColor: colors.border }]}
-      onPress={() => router.push(`/find/${session.find.id}?mode=strangers&groupId=${session.group.id}` as any)}
+      onPress={() => router.push(`/find/${session.find.id}?mode=groups&groupId=${session.group.id}` as any)}
     >
       <View style={styles.sessionMeta}>
         <View style={[styles.sessionTypeBadge, { backgroundColor: palette[typeInfo.color] + '15' }]}>

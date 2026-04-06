@@ -1,6 +1,7 @@
 {
   "cli": {
-    "version": ">= 15.0.0"
+    "version": ">= 15.0.0",
+    "appVersionSource": "remote"
   },
   "build": {
     "development": {
@@ -16,6 +17,19 @@
         "buildType": "apk"
       }
     },
-    "production": {}
+    "production": {
+      "channel": "production",
+      "autoIncrement": true
+    }
+  },
+  "submit": {
+    "production": {
+      "ios": {
+        "ascAppId": "6761379369",
+        "ascApiKeyPath": "./AuthKey_HV9JJM97T4.p8",
+        "ascApiKeyIssuerId": "015917d6-488e-4d93-acee-523729e955c8",
+        "ascApiKeyId": "HV9JJM97T4"
+      }
+    }
   }
 }

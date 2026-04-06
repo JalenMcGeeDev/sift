@@ -1,6 +1,6 @@
 import { useAuth } from '@/lib/auth';
 import {
-    demoChatMessages,
+    demoGroupMessages,
     demoPastSessions,
     demoTodayFind,
     demoTodayGroup,
@@ -8,7 +8,7 @@ import {
 } from '@/lib/demo-data';
 import { useRealtimeMessages } from '@/lib/hooks/useRealtimeMessages';
 import { supabase } from '@/lib/supabase';
-import type { ChatMessage, Find, Group, PastSession, ReactionEmoji, ReactionSummary } from '@/lib/types';
+import type { Find, FindGroup, GroupMessage, PastGroupSession, ReactionEmoji, ReactionSummary } from '@/lib/types';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef } from 'react';
@@ -17,14 +17,14 @@ export function useTodayFind() {
   const { user } = useAuth();
 
   return useQuery({
-    queryKey: ['today-find'],
+    queryKey: ['today-group-find'],
     queryFn: async (): Promise<Find | null> => {
       if (isDemoMode()) return demoTodayFind;
       if (!user) return null;
 
-      // Join daily_find_deliveries → finds to get the full find record
+      // Join group_find_deliveries → finds to get the full find record
       const { data, error } = await supabase
-        .from('daily_find_deliveries')
+        .from('group_find_deliveries')
         .select(`
           delivered_at,
           chat_closes_at,
@@ -97,14 +97,14 @@ export function useTodayGroup() {
   const { user } = useAuth();
 
   return useQuery({
-    queryKey: ['today-group'],
-    queryFn: async (): Promise<Group | null> => {
+    queryKey: ['today-find-group'],
+    queryFn: async (): Promise<FindGroup | null> => {
       if (isDemoMode()) return demoTodayGroup;
       if (!user) return null;
 
       // Find groups the user belongs to via group_members
       const { data: memberships, error: memErr } = await supabase
-        .from('group_members')
+        .from('find_group_members')
         .select('group_id')
         .eq('user_id', user.id);
 
@@ -115,7 +115,7 @@ export function useTodayGroup() {
 
       // Get the most recent open group
       const { data: group, error: grpErr } = await supabase
-        .from('groups')
+        .from('find_groups')
         .select('*')
         .in('id', groupIds)
         .eq('is_closed', false)
@@ -129,7 +129,7 @@ export function useTodayGroup() {
 
       // Get group members with profile info
       const { data: members, error: profileErr } = await supabase
-        .from('group_members')
+        .from('find_group_members')
         .select('user_id, profile:profiles(id, first_name, last_name, avatar_url)')
         .eq('group_id', group.id);
 
@@ -147,32 +147,32 @@ export function useTodayGroup() {
         created_at: group.created_at,
         closes_at: group.closes_at,
         is_closed: group.is_closed,
-      } as Group;
+      } as FindGroup;
     },
     enabled: isDemoMode() || !!user,
   });
 }
 
-export function useChatMessages(groupId: string) {
+export function useGroupMessages(groupId: string) {
   const { user } = useAuth();
-  const queryKey = ['chat-messages', groupId];
+  const queryKey = ['group-messages', groupId];
 
   // Live subscription instead of 10-second polling
-  useRealtimeMessages(groupId, 'chat_messages', queryKey);
+  useRealtimeMessages(groupId, 'group_messages', queryKey);
 
   return useQuery({
     queryKey,
-    queryFn: async (): Promise<ChatMessage[]> => {
-      if (isDemoMode()) return demoChatMessages.filter((m) => m.group_id === groupId);
+    queryFn: async (): Promise<GroupMessage[]> => {
+      if (isDemoMode()) return demoGroupMessages.filter((m) => m.group_id === groupId);
 
       const { data, error } = await supabase
-        .from('chat_messages')
+        .from('group_messages')
         .select('*')
         .eq('group_id', groupId)
         .order('created_at', { ascending: true });
 
       if (error) throw error;
-      const messages: ChatMessage[] = data ?? [];
+      const messages: GroupMessage[] = data ?? [];
 
       if (!messages.length) return messages;
 
@@ -181,7 +181,7 @@ export function useChatMessages(groupId: string) {
 
       // Fetch reactions for all messages in this group
       const { data: reactions } = await supabase
-        .from('chat_message_reactions')
+        .from('group_message_reactions')
         .select('message_id, user_id, emoji')
         .in('message_id', messageIds);
 
@@ -204,7 +204,7 @@ export function useChatMessages(groupId: string) {
       const replyMap = new Map<string, { content: string; user_id: string }>();
       if (replyIds.length) {
         const { data: parents } = await supabase
-          .from('chat_messages')
+          .from('group_messages')
           .select('id, content, user_id')
           .in('id', replyIds);
         for (const p of parents ?? []) {
@@ -224,15 +224,15 @@ export function useChatMessages(groupId: string) {
 
 // ─── Toggle reaction on a chat message ──────────────────────
 
-export function useToggleChatReaction() {
+export function useToggleGroupReaction() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
 
   return useCallback(async (messageId: string, emoji: ReactionEmoji, groupId: string) => {
     if (!user || isDemoMode()) {
       // Optimistic toggle for demo
-      const queryKey = ['chat-messages', groupId];
-      queryClient.setQueryData<ChatMessage[]>(queryKey, (prev) => {
+      const queryKey = ['group-messages', groupId];
+      queryClient.setQueryData<GroupMessage[]>(queryKey, (prev) => {
         if (!prev) return prev;
         return prev.map((m) => {
           if (m.id !== messageId) return m;
@@ -254,7 +254,7 @@ export function useToggleChatReaction() {
 
     // Check if reaction already exists
     const { data: existing } = await supabase
-      .from('chat_message_reactions')
+      .from('group_message_reactions')
       .select('id')
       .eq('message_id', messageId)
       .eq('user_id', user.id)
@@ -262,9 +262,9 @@ export function useToggleChatReaction() {
       .maybeSingle();
 
     if (existing) {
-      await supabase.from('chat_message_reactions').delete().eq('id', existing.id);
+      await supabase.from('group_message_reactions').delete().eq('id', existing.id);
     } else {
-      await supabase.from('chat_message_reactions').insert({
+      await supabase.from('group_message_reactions').insert({
         message_id: messageId,
         user_id: user.id,
         emoji,
@@ -277,8 +277,8 @@ export function usePastSessions() {
   const { user } = useAuth();
 
   return useQuery({
-    queryKey: ['past-sessions'],
-    queryFn: async (): Promise<PastSession[]> => {
+    queryKey: ['past-group-sessions'],
+    queryFn: async (): Promise<PastGroupSession[]> => {
       if (isDemoMode()) return demoPastSessions;
       if (!user) return [];
 
@@ -418,33 +418,33 @@ export function useRequestBonusFind() {
     if (error) return false;
 
     // Refresh the feed so the new find appears
-    queryClient.invalidateQueries({ queryKey: ['today-friend-finds'] });
-    queryClient.invalidateQueries({ queryKey: ['today-friend-find'] });
+    queryClient.invalidateQueries({ queryKey: ['today-personal-finds'] });
+    queryClient.invalidateQueries({ queryKey: ['today-personal-find'] });
     return true;
   };
 }
 
 // ─── Group message counts ───────────────────────────────────
 
-export function useGroupMessageCounts() {
+export function usePersonalMessageCounts() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
 
-  const queryKey = ['group-message-counts'];
+  const queryKey = ['personal-message-counts'];
 
   // Realtime: increment count on new messages, decrement on deletes
   useEffect(() => {
     if (isDemoMode() || !user) return;
 
     const channel = supabase
-      .channel('friend-msg-counts')
+      .channel('personal-msg-counts')
       .on(
         'postgres_changes',
         {
           event: 'INSERT',
           schema: 'public',
-          table: 'friend_chat_messages',
+          table: 'personal_messages',
         },
         (payload) => {
           const groupId = (payload.new as any).group_id as string;
@@ -461,7 +461,7 @@ export function useGroupMessageCounts() {
         {
           event: 'DELETE',
           schema: 'public',
-          table: 'friend_chat_messages',
+          table: 'personal_messages',
         },
         (payload) => {
           const groupId = (payload.old as any).group_id as string;
@@ -495,7 +495,7 @@ export function useGroupMessageCounts() {
 
       // Get all friend groups the user belongs to
       const { data: memberships, error: memErr } = await supabase
-        .from('friend_group_members')
+        .from('personal_group_members')
         .select('group_id')
         .eq('user_id', user.id);
 
@@ -506,7 +506,7 @@ export function useGroupMessageCounts() {
 
       // Count messages per group
       const { data, error } = await supabase
-        .from('friend_chat_messages')
+        .from('personal_messages')
         .select('group_id')
         .in('group_id', groupIds);
 

@@ -1,4 +1,5 @@
 import { AppAlert, useAppAlert } from '@/components/AppAlert';
+import SiftLoader from '@/components/SiftLoader';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors, { palette } from '@/constants/Colors';
 import { useAuth } from '@/lib/auth';
@@ -16,7 +17,7 @@ import type { Find, Friendship, PersonalGroup, PersonalSession } from '@/lib/typ
 import { CATEGORY_META, CONTENT_TYPES } from '@/lib/types';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { router, useFocusEffect, useNavigation } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
     Animated,
@@ -51,7 +52,13 @@ export default function PersonalScreen() {
   const [tutorialStep, setTutorialStep] = useState<TutorialStep>('read');
 
   // Feed mode toggle
+  const { tab } = useLocalSearchParams<{ tab?: string }>();
   const [feedMode, setFeedMode] = useState<'yours' | 'shared'>('yours');
+
+  // Switch to shared tab when navigated with ?tab=shared
+  useEffect(() => {
+    if (tab === 'shared') setFeedMode('shared');
+  }, [tab]);
 
   // Filter & sort state
   const [filter, setFilter] = useState<'all' | 'read' | 'unread'>('all');
@@ -63,6 +70,28 @@ export default function PersonalScreen() {
   const [selectedFriendIds, setSelectedFriendIds] = useState<Set<string>>(new Set());
   const [hasUnseenShared, setHasUnseenShared] = useState(false);
   const alert = useAppAlert();
+
+  // ─── Data queries (declared early so useEffects below can reference them) ───
+  const { data: finds, isLoading: findLoading, isError: findError } = useTodayPersonalFinds();
+  const firstFind = finds?.[0] ?? null;
+  const { data: personalGroups } = usePersonalGroups(firstFind?.id);
+  const { data: pastSessions } = usePastPersonalSessions();
+  const { data: sharedFinds, isLoading: sharedLoading } = useSharedWithYou();
+  const { data: friendsList } = useFriends();
+  const { data: pendingRequests } = usePendingFriendRequests();
+  const respondMutation = useRespondToFriendRequest();
+  const shareFindMutation = useShareFindWithFriends();
+  const { data: readFinds } = useReadFinds();
+  const { data: ratingsMap } = useUserRatings();
+  const { data: msgCountsMap } = usePersonalMessageCounts();
+  const { data: shareCountsMap } = useShareCounts();
+  const markAsRead = useMarkFindAsRead();
+  const rateFind = useRateFind();
+  const requestBonusFind = useRequestBonusFind();
+
+  // Star rating modal state
+  const [ratingModalFindId, setRatingModalFindId] = useState<string | null>(null);
+  const [ratingModalValue, setRatingModalValue] = useState(0);
 
   // Blinking dot animation
   const pulseAnim = useRef(new Animated.Value(1)).current;
@@ -160,28 +189,7 @@ export default function PersonalScreen() {
     setSelectedFriendIds(new Set());
     setInviteTab(friendsList && friendsList.length > 0 ? 'friends' : 'phone');
     setShowInviteModal(true);
-  }, []);
-
-  const { data: finds, isLoading: findLoading, isError: findError } = useTodayPersonalFinds();
-  const firstFind = finds?.[0] ?? null;
-  const { data: personalGroups } = usePersonalGroups(firstFind?.id);
-  const { data: pastSessions } = usePastPersonalSessions();
-  const { data: sharedFinds, isLoading: sharedLoading } = useSharedWithYou();
-  const { data: friendsList } = useFriends();
-  const { data: pendingRequests } = usePendingFriendRequests();
-  const respondMutation = useRespondToFriendRequest();
-  const shareFindMutation = useShareFindWithFriends();
-  const { data: readFinds } = useReadFinds();
-  const { data: ratingsMap } = useUserRatings();
-  const { data: msgCountsMap } = usePersonalMessageCounts();
-  const { data: shareCountsMap } = useShareCounts();
-  const markAsRead = useMarkFindAsRead();
-  const rateFind = useRateFind();
-  const requestBonusFind = useRequestBonusFind();
-
-  // Star rating modal state
-  const [ratingModalFindId, setRatingModalFindId] = useState<string | null>(null);
-  const [ratingModalValue, setRatingModalValue] = useState(0);
+  }, [friendsList]);
 
   // Use demo find only in full demo mode
   const todayFinds = demo ? [demoTodayPersonalFind] : finds ?? [];
@@ -189,10 +197,12 @@ export default function PersonalScreen() {
   const sessions = demo ? demoPastPersonalSessions : pastSessions ?? [];
   const loading = !demo && findLoading;
 
-  const readSet = readFinds ?? new Set<string>();
-  const ratings = ratingsMap ?? new Map<string, number>();
-  const messageCounts = msgCountsMap ?? new Map<string, number>();
-  const shareCounts = shareCountsMap ?? new Map<string, number>();
+  // Use instanceof checks to guard against JSON deserialization from persisted cache
+  // (Set and Map become plain {} after JSON round-trip, so ?? fallback alone is insufficient)
+  const readSet = readFinds instanceof Set ? readFinds : new Set<string>();
+  const ratings = ratingsMap instanceof Map ? ratingsMap : new Map<string, number>();
+  const messageCounts = msgCountsMap instanceof Map ? msgCountsMap : new Map<string, number>();
+  const shareCounts = shareCountsMap instanceof Map ? shareCountsMap : new Map<string, number>();
 
   const openRatingModal = useCallback((findId: string) => {
     setRatingModalValue(ratings.get(findId) ?? 0);
@@ -391,11 +401,7 @@ export default function PersonalScreen() {
   }, []);
 
   if (tutorialComplete === null || loading) {
-    return (
-      <View style={[styles.container, { backgroundColor: colors.bgPrimary }]}>
-        <Text style={[styles.loadingText, { color: colors.textTertiary }]}>Loading...</Text>
-      </View>
-    );
+    return <SiftLoader message="Sifting your finds..." />;
   }
 
   return (
@@ -553,7 +559,7 @@ export default function PersonalScreen() {
         );
       })}
       {sharedLoading ? (
-        <Text style={[styles.loadingText, { color: colors.textTertiary }]}>Loading shared finds...</Text>
+        <SiftLoader message="Loading shared finds..." />
       ) : filteredShared.length > 0 ? (
         filteredShared.map((item) => (
           <SharedFindCard
@@ -799,7 +805,7 @@ function FindHeroCard({
   onRateTap: (findId: string) => void;
   onCommentTap: (findId: string, groupId?: string) => void;
 }) {
-  const typeInfo = CONTENT_TYPES[find.content_type];
+  const typeInfo = CONTENT_TYPES[find.content_type as keyof typeof CONTENT_TYPES] ?? CONTENT_TYPES.article;
 
   const handlePress = () => {
     if (tutorialStep === 'read') {
@@ -877,8 +883,8 @@ function FindHeroCard({
           </Pressable>
         </View>
         <View style={[styles.categoryBadge, { backgroundColor: colors.textTertiary + '12' }]}>
-          <Text style={styles.categoryEmoji}>{CATEGORY_META[find.category].emoji}</Text>
-          <Text style={[styles.categoryLabel, { color: colors.textSecondary }]}>{CATEGORY_META[find.category].label}</Text>
+          <Text style={styles.categoryEmoji}>{(CATEGORY_META[find.category] ?? CATEGORY_META.technology).emoji}</Text>
+          <Text style={[styles.categoryLabel, { color: colors.textSecondary }]}>{(CATEGORY_META[find.category] ?? CATEGORY_META.technology).label}</Text>
         </View>
       </View>
     </Pressable>
@@ -910,7 +916,7 @@ function SharedFindCard({
   onRateTap: (findId: string) => void;
   onCommentTap: (findId: string, groupId: string) => void;
 }) {
-  const typeInfo = CONTENT_TYPES[find.content_type];
+  const typeInfo = CONTENT_TYPES[find.content_type as keyof typeof CONTENT_TYPES] ?? CONTENT_TYPES.article;
 
   return (
     <Pressable
@@ -958,8 +964,8 @@ function SharedFindCard({
           </Pressable>
         </View>
         <View style={[styles.categoryBadge, { backgroundColor: colors.textTertiary + '12' }]}>
-          <Text style={styles.categoryEmoji}>{CATEGORY_META[find.category].emoji}</Text>
-          <Text style={[styles.categoryLabel, { color: colors.textSecondary }]}>{CATEGORY_META[find.category].label}</Text>
+          <Text style={styles.categoryEmoji}>{(CATEGORY_META[find.category] ?? CATEGORY_META.technology).emoji}</Text>
+          <Text style={[styles.categoryLabel, { color: colors.textSecondary }]}>{(CATEGORY_META[find.category] ?? CATEGORY_META.technology).label}</Text>
         </View>
       </View>
     </Pressable>
@@ -969,7 +975,7 @@ function SharedFindCard({
 // ─── History session card ───────────────────────────────────
 
 function SessionCard({ session, colors, onRead, isRead, rating, responseCount, shareCount, onRateTap, onCommentTap, onOpenInvite }: { session: PersonalSession; colors: any; onRead: (findId: string) => void; isRead: boolean; rating?: number; responseCount: number; shareCount: number; onRateTap: (findId: string) => void; onCommentTap: (findId: string, groupId: string) => void; onOpenInvite: (find: Find) => void }) {
-  const typeInfo = CONTENT_TYPES[session.find.content_type];
+  const typeInfo = CONTENT_TYPES[session.find.content_type as keyof typeof CONTENT_TYPES] ?? CONTENT_TYPES.article;
   const dateStr = new Date(session.date).toLocaleDateString('en-US', {
     month: 'short',
     day: 'numeric',
@@ -1038,8 +1044,8 @@ function SessionCard({ session, colors, onRead, isRead, rating, responseCount, s
           </Pressable>
         </View>
         <View style={[styles.categoryBadge, { backgroundColor: colors.textTertiary + '12' }]}>
-          <Text style={styles.categoryEmoji}>{CATEGORY_META[session.find.category].emoji}</Text>
-          <Text style={[styles.categoryLabel, { color: colors.textSecondary }]}>{CATEGORY_META[session.find.category].label}</Text>
+          <Text style={styles.categoryEmoji}>{(CATEGORY_META[session.find.category] ?? CATEGORY_META.technology).emoji}</Text>
+          <Text style={[styles.categoryLabel, { color: colors.textSecondary }]}>{(CATEGORY_META[session.find.category] ?? CATEGORY_META.technology).label}</Text>
         </View>
       </View>
     </Pressable>

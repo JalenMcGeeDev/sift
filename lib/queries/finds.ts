@@ -58,6 +58,7 @@ export function useTodayFind() {
       } as Find;
     },
     enabled: isDemoMode() || !!user,
+    staleTime: 1000 * 60 * 5,
   });
 }
 
@@ -90,6 +91,7 @@ export function useFindById(findId?: string) {
       } as Find;
     },
     enabled: !!findId,
+    staleTime: 1000 * 60 * 60,
   });
 }
 
@@ -150,6 +152,49 @@ export function useTodayGroup() {
       } as FindGroup;
     },
     enabled: isDemoMode() || !!user,
+    staleTime: 1000 * 60 * 5,
+  });
+}
+
+/** Fetch any find_group by ID (open or closed) — used for viewing past sessions */
+export function useGroupById(groupId?: string) {
+  return useQuery({
+    queryKey: ['find-group', groupId],
+    queryFn: async (): Promise<FindGroup | null> => {
+      if (!groupId) return null;
+
+      const { data: group, error: grpErr } = await supabase
+        .from('find_groups')
+        .select('*')
+        .eq('id', groupId)
+        .maybeSingle();
+
+      if (grpErr) throw grpErr;
+      if (!group) return null;
+
+      const { data: members, error: profileErr } = await supabase
+        .from('find_group_members')
+        .select('user_id, profile:profiles(id, first_name, last_name, avatar_url)')
+        .eq('group_id', group.id);
+
+      if (profileErr) throw profileErr;
+
+      return {
+        id: group.id,
+        find_id: group.find_id,
+        members: (members ?? []).map((m: any) => ({
+          id: m.profile.id,
+          first_name: m.profile.first_name,
+          last_name: m.profile.last_name ?? '',
+          avatar_url: m.profile.avatar_url,
+        })),
+        created_at: group.created_at,
+        closes_at: group.closes_at,
+        is_closed: group.is_closed,
+      } as FindGroup;
+    },
+    enabled: !!groupId,
+    staleTime: 1000 * 60 * 10,
   });
 }
 
@@ -178,14 +223,22 @@ export function useGroupMessages(groupId: string) {
 
       const messageIds = messages.map((m) => m.id);
       const uid = user?.id;
+      const replyIds = messages.filter((m) => m.reply_to_id).map((m) => m.reply_to_id!);
 
-      // Fetch reactions for all messages in this group
-      const { data: reactions } = await supabase
-        .from('group_message_reactions')
-        .select('message_id, user_id, emoji')
-        .in('message_id', messageIds);
+      // Fetch reactions and parent messages in parallel
+      const [{ data: reactions }, { data: parents }] = await Promise.all([
+        supabase
+          .from('group_message_reactions')
+          .select('message_id, user_id, emoji')
+          .in('message_id', messageIds),
+        replyIds.length
+          ? supabase
+              .from('group_messages')
+              .select('id, content, user_id')
+              .in('id', replyIds)
+          : Promise.resolve({ data: [] as any[] }),
+      ]);
 
-      // Build reaction summaries per message
       const reactionMap = new Map<string, ReactionSummary[]>();
       for (const r of reactions ?? []) {
         if (!reactionMap.has(r.message_id)) reactionMap.set(r.message_id, []);
@@ -199,17 +252,9 @@ export function useGroupMessages(groupId: string) {
         }
       }
 
-      // Fetch parent messages for replies
-      const replyIds = messages.filter((m) => m.reply_to_id).map((m) => m.reply_to_id!);
       const replyMap = new Map<string, { content: string; user_id: string }>();
-      if (replyIds.length) {
-        const { data: parents } = await supabase
-          .from('group_messages')
-          .select('id, content, user_id')
-          .in('id', replyIds);
-        for (const p of parents ?? []) {
-          replyMap.set(p.id, { content: p.content, user_id: p.user_id });
-        }
+      for (const p of parents ?? []) {
+        replyMap.set(p.id, { content: p.content, user_id: p.user_id });
       }
 
       return messages.map((m) => ({
@@ -219,6 +264,7 @@ export function useGroupMessages(groupId: string) {
       }));
     },
     enabled: !!groupId,
+    staleTime: 1000 * 60,
   });
 }
 
@@ -292,6 +338,7 @@ export function usePastSessions() {
       return data ?? [];
     },
     enabled: isDemoMode() || !!user,
+    staleTime: 1000 * 60 * 30,
   });
 }
 
@@ -314,12 +361,15 @@ export function useReadFinds() {
       const { data, error } = await supabase
         .from('find_reads')
         .select('find_id')
-        .eq('user_id', user.id);
+        .eq('user_id', user.id)
+        .order('read_at', { ascending: false })
+        .limit(500);
 
       if (error) throw error;
       return new Set((data ?? []).map((r: { find_id: string }) => r.find_id));
     },
     enabled: isDemoMode() || !!user,
+    staleTime: 1000 * 60 * 5,
   });
 }
 
@@ -330,7 +380,8 @@ export function useMarkFindAsRead() {
   return async (findId: string) => {
     // Optimistic update
     queryClient.setQueryData<Set<string>>(['read-finds'], (prev) => {
-      const next = new Set(prev);
+      // Guard against {} from persisted cache JSON deserialization (Set → {} after round-trip)
+      const next = prev instanceof Set ? new Set(prev) : new Set<string>();
       next.add(findId);
       return next;
     });
@@ -364,7 +415,9 @@ export function useUserRatings() {
       const { data, error } = await supabase
         .from('find_ratings')
         .select('find_id, rating')
-        .eq('user_id', user.id);
+        .eq('user_id', user.id)
+        .order('created_at', { ascending: false })
+        .limit(500);
 
       if (error) throw error;
       const map = new Map<string, number>();
@@ -372,6 +425,7 @@ export function useUserRatings() {
       return map;
     },
     enabled: isDemoMode() || !!user,
+    staleTime: 1000 * 60 * 5,
   });
 }
 
@@ -384,7 +438,8 @@ export function useRateFind() {
   return async (findId: string, rating: number) => {
     if (isDemoMode()) {
       queryClient.setQueryData<Map<string, number>>(['user-ratings'], (old) => {
-        const next = new Map(old ?? []);
+        // Guard against {} from persisted cache JSON deserialization
+        const next = old instanceof Map ? new Map(old) : new Map<string, number>();
         next.set(findId, rating);
         return next;
       });
@@ -394,7 +449,8 @@ export function useRateFind() {
 
     // Optimistic update
     queryClient.setQueryData<Map<string, number>>(['user-ratings'], (old) => {
-      const next = new Map(old ?? []);
+      // Guard against {} from persisted cache JSON deserialization
+      const next = old instanceof Map ? new Map(old) : new Map<string, number>();
       next.set(findId, rating);
       return next;
     });
@@ -450,7 +506,8 @@ export function usePersonalMessageCounts() {
           const groupId = (payload.new as any).group_id as string;
           queryClient.setQueryData<Map<string, number>>(queryKey, (prev) => {
             if (!prev) return prev;
-            const next = new Map(prev);
+            // Guard against {} from persisted cache JSON deserialization
+            const next = prev instanceof Map ? new Map(prev) : new Map<string, number>();
             next.set(groupId, (next.get(groupId) ?? 0) + 1);
             return next;
           });
@@ -468,7 +525,8 @@ export function usePersonalMessageCounts() {
           if (!groupId) return;
           queryClient.setQueryData<Map<string, number>>(queryKey, (prev) => {
             if (!prev) return prev;
-            const next = new Map(prev);
+            // Guard against {} from persisted cache JSON deserialization
+            const next = prev instanceof Map ? new Map(prev) : new Map<string, number>();
             const current = next.get(groupId) ?? 0;
             if (current > 0) next.set(groupId, current - 1);
             return next;
@@ -543,7 +601,8 @@ export function useGroupMessageCounts() {
           const groupId = (payload.new as any).group_id as string;
           queryClient.setQueryData<Map<string, number>>(queryKey, (prev) => {
             if (!prev) return prev;
-            const next = new Map(prev);
+            // Guard against {} from persisted cache JSON deserialization
+            const next = prev instanceof Map ? new Map(prev) : new Map<string, number>();
             next.set(groupId, (next.get(groupId) ?? 0) + 1);
             return next;
           });
@@ -557,7 +616,8 @@ export function useGroupMessageCounts() {
           if (!groupId) return;
           queryClient.setQueryData<Map<string, number>>(queryKey, (prev) => {
             if (!prev) return prev;
-            const next = new Map(prev);
+            // Guard against {} from persisted cache JSON deserialization
+            const next = prev instanceof Map ? new Map(prev) : new Map<string, number>();
             const current = next.get(groupId) ?? 0;
             if (current > 0) next.set(groupId, current - 1);
             return next;

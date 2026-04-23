@@ -78,6 +78,25 @@
           "icon": "./assets/images/notification-icon.png",
           "color": "#D4845A"
         }
+      ],
+      [
+        "react-native-android-widget",
+        {
+          "widgets": [
+            {
+              "name": "DailyFindWidget",
+              "label": "Today's Find",
+              "minWidth": "320dp",
+              "minHeight": "200dp",
+              "maxResizeHeight": "400dp",
+              "description": "See today's finds at a glance",
+              "previewImage": "./assets/images/icon.png",
+              "updatePeriodMillis": 1800000,
+              "resizeMode": "vertical",
+              "widgetFeatures": "reconfigurable"
+            }
+          ]
+        }
       ]
     ],
     "experiments": {

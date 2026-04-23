@@ -21,7 +21,7 @@ const palette = {
   // Content type colors
   article: '#D4714E',
   video: '#E25D5D',
-  podcast: '#5B7FD4',
+  podcast: '#7C5CBF',
 
   // Reputation / Voting
   upvote: '#3B9B6D',

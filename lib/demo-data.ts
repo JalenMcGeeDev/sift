@@ -199,7 +199,7 @@ export const demoPastSessions: PastGroupSession[] = [
       id: id(4),
       title: 'The Hidden Life of Trees',
       url: 'https://example.com/hidden-life-trees',
-      content_type: 'podcast',
+      content_type: 'article',
       thumbnail_url: null,
       source_name: 'Radiolab',
       category: 'science',

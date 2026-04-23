@@ -1,6 +1,7 @@
 import { AppAlert, useAppAlert } from '@/components/AppAlert';
 import { AvatarDisplay } from '@/components/AvatarPicker';
 import { ReactionBadges, ReactionPicker, ReplyPreviewBar, ReplyQuote } from '@/components/MessageReactions';
+import SiftLoader from '@/components/SiftLoader';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors, { palette } from '@/constants/Colors';
 import { useAuth } from '@/lib/auth';
@@ -16,10 +17,11 @@ import {
 } from '@/lib/demo-data';
 import { formatDisplayName } from '@/lib/format-name';
 import { useTypingIndicator } from '@/lib/hooks/useTypingIndicator';
-import { useFindById, useGroupMessages, useRequestBonusFind, useTodayFind, useTodayGroup, useToggleGroupReaction } from '@/lib/queries/finds';
+import { useFindById, useGroupById, useGroupMessages, useRequestBonusFind, useTodayFind, useTodayGroup, useToggleGroupReaction } from '@/lib/queries/finds';
 import { usePendingFriendRequests, usePersonalGroups, usePersonalMessages, useRespondToFriendRequest, useTodayPersonalFind, useTogglePersonalReaction } from '@/lib/queries/friends';
 import { supabase } from '@/lib/supabase';
 import type { Find, FindGroup, GroupMessage, PersonalGroup, PersonalMessage, ReactionEmoji } from '@/lib/types';
+import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useHeaderHeight } from '@react-navigation/elements';
 import { useQueryClient } from '@tanstack/react-query';
@@ -85,6 +87,7 @@ export default function FindDetailScreen() {
   const { data: personalFind, isLoading: personalFindLoading } = useTodayPersonalFind();
   const { data: findById, isLoading: findByIdLoading } = useFindById(id);
   const { data: findGroup } = useTodayGroup();
+  const { data: archivedGroup } = useGroupById(groupId);
   const { data: personalGroups } = usePersonalGroups(id);
 
   // Determine effective mode — prefer friends, but fall back if no friend data
@@ -203,7 +206,8 @@ export default function FindDetailScreen() {
     if (demo) return isPersonalMode ? demoTodayPersonalGroup : demoTodayGroup;
     if (groupId) {
       if (isPersonalMode) return personalGroups?.find((g) => g.id === groupId) ?? null;
-      return findGroup?.id === groupId ? findGroup : null;
+      // Prefer today's group if it matches, otherwise fall back to archived group (past session)
+      return findGroup?.id === groupId ? findGroup : archivedGroup ?? null;
     }
     return isPersonalMode ? personalGroups?.[0] ?? null : findGroup ?? null;
   })();
@@ -792,7 +796,7 @@ export default function FindDetailScreen() {
     return (
       <View style={[styles.container, { backgroundColor: colors.bgPrimary }]}>
         <Stack.Screen options={{ title: '' }} />
-        <Text style={[styles.centerText, { color: colors.textTertiary }]}>Loading your find...</Text>
+        <SiftLoader message="Loading your find..." />
       </View>
     );
   }
@@ -831,7 +835,7 @@ export default function FindDetailScreen() {
           <View style={styles.webviewContainer}>
             {webViewLoading && !webViewError && (
               <View style={[styles.loadingOverlay, { backgroundColor: colors.bgPrimary }]}>
-                <Text style={[styles.centerText, { color: colors.textTertiary }]}>Loading...</Text>
+                <SiftLoader />
               </View>
             )}
             {webViewError ? (
@@ -1002,7 +1006,7 @@ export default function FindDetailScreen() {
                 </Text>
                 {promptMessages.map((msg) => {
                   const isOwn = msg.user_id === userId;
-                  const name = memberNameMap[msg.user_id] ?? (isOwn ? 'You' : 'Unknown');
+                  const name = memberNameMap[msg.user_id ?? ''] ?? (isOwn ? 'You' : 'Unknown');
                   const isVoice = msg.content.startsWith('🎤');
                   const hasAudio = !!voiceUriMap.current[msg.id];
                   const isThisPlaying = playingMsgId === msg.id;
@@ -1014,7 +1018,7 @@ export default function FindDetailScreen() {
                     <View key={msg.id} style={styles.responseItem}>
                       <View style={styles.responseRow}>
                         <AvatarDisplay
-                          avatarUrl={memberAvatarMap[msg.user_id] ?? null}
+                          avatarUrl={memberAvatarMap[msg.user_id ?? ''] ?? null}
                           name={name}
                           size={28}
                         />
@@ -1052,7 +1056,7 @@ export default function FindDetailScreen() {
                           {replyParent && (
                             <ReplyQuote
                               parentContent={'content' in replyParent ? replyParent.content : ''}
-                              parentSenderName={memberNameMap['user_id' in replyParent ? replyParent.user_id : ''] ?? 'Unknown'}
+                              parentSenderName={memberNameMap['user_id' in replyParent ? (replyParent.user_id ?? '') : ''] ?? 'Unknown'}
                               colors={colors}
                             />
                           )}
@@ -1120,6 +1124,14 @@ export default function FindDetailScreen() {
             )}
           </ScrollView>}
 
+          {/* Archived banner for closed groups */}
+          {isClosed && (
+            <View style={[styles.archivedBanner, { backgroundColor: colors.bgSecondary, borderTopColor: colors.border, paddingBottom: 12 + insets.bottom }]}>
+              <Ionicons name="lock-closed-outline" size={16} color={colors.textTertiary} />
+              <Text style={[styles.archivedText, { color: colors.textTertiary }]}>This conversation has ended</Text>
+            </View>
+          )}
+
           {/* Input area -- text + voice */}
           {!isClosed && !showRating && (
             <View style={[styles.discussInputBar, { backgroundColor: colors.bgSecondary, borderTopColor: colors.border, paddingBottom: 12 + insets.bottom }]}>
@@ -1127,7 +1139,7 @@ export default function FindDetailScreen() {
               {replyToMsg && (
                 <ReplyPreviewBar
                   replyTo={replyToMsg}
-                  senderName={memberNameMap[replyToMsg.user_id] ?? 'Unknown'}
+                  senderName={memberNameMap[replyToMsg.user_id ?? ''] ?? 'Unknown'}
                   onDismiss={() => setReplyToMsg(null)}
                   colors={colors}
                 />
@@ -1480,6 +1492,18 @@ const styles = StyleSheet.create({
     padding: 12,
     borderTopWidth: 0.5,
     gap: 8,
+  },
+  archivedBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 14,
+    borderTopWidth: 0.5,
+  },
+  archivedText: {
+    fontSize: 14,
+    fontWeight: '500',
   },
   typingIndicator: {
     fontSize: 12,

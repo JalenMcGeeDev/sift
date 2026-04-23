@@ -80,6 +80,24 @@ Deno.serve(async (req) => {
       }
     }
 
+    // Persist to notifications table
+    const rows = user_ids.map((uid: string) => ({
+      user_id: uid,
+      type: type === 'new_friend' ? 'new_friend'
+           : type === 'friend_request' ? 'friend_request'
+           : type === 'friend_accepted' ? 'friend_accepted'
+           : 'find_shared',
+      payload: { title, body, type, from_name },
+    }));
+
+    const { error: notifErr } = await supabase
+      .from('notifications')
+      .insert(rows);
+
+    if (notifErr) {
+      console.error('Notification insert error:', notifErr.message);
+    }
+
     return json({ sent });
   } catch (err) {
     console.error('notify-friend error:', err);

@@ -73,6 +73,7 @@ export function useTodayPersonalFind() {
       } as Find;
     },
     enabled: isDemoMode() || !!user,
+    staleTime: 1000 * 60 * 5,
   });
 }
 
@@ -98,7 +99,8 @@ export function useTodayPersonalFinds() {
         `)
         .eq('user_id', user.id)
         .gte('delivered_at', startOfTodayISO())
-        .order('delivered_at', { ascending: false });
+        .order('delivered_at', { ascending: false })
+        .limit(20);
 
       if (error) throw error;
       if (!data?.length) return [];
@@ -122,6 +124,7 @@ export function useTodayPersonalFinds() {
         });
     },
     enabled: isDemoMode() || !!user,
+    staleTime: 1000 * 60 * 5,
   });
 }
 
@@ -161,32 +164,37 @@ export function usePersonalGroups(findId?: string) {
       if (grpErr) throw grpErr;
       if (!groups?.length) return [];
 
-      // Populate members for each group
-      const result: PersonalGroup[] = [];
-      for (const group of groups) {
-        const { data: members } = await supabase
-          .from('personal_group_members')
-          .select('user_id, invite_status, profile:profiles!personal_group_members_user_id_fkey(id, first_name, last_name, avatar_url)')
-          .eq('group_id', group.id);
+      // Batch-fetch all members for all groups in one query
+      const allGroupIds = groups.map((g: any) => g.id);
+      const { data: allMembers } = await supabase
+        .from('personal_group_members')
+        .select('group_id, user_id, invite_status, profile:profiles!personal_group_members_user_id_fkey(id, first_name, last_name, avatar_url)')
+        .in('group_id', allGroupIds);
 
-        result.push({
-          id: group.id,
-          find_id: group.find_id,
-          creator_id: group.creator_id,
-          members: (members ?? []).map((m: any) => ({
-            id: m.profile.id,
-            first_name: m.profile.first_name,
-            last_name: m.profile.last_name ?? '',
-            avatar_url: m.profile.avatar_url,
-            invite_status: m.invite_status,
-          })),
-          created_at: group.created_at,
-        });
+      // Partition members by group_id
+      const membersByGroup = new Map<string, any[]>();
+      for (const m of allMembers ?? []) {
+        const list = membersByGroup.get(m.group_id) ?? [];
+        list.push(m);
+        membersByGroup.set(m.group_id, list);
       }
 
-      return result;
+      return groups.map((group: any) => ({
+        id: group.id,
+        find_id: group.find_id,
+        creator_id: group.creator_id,
+        members: (membersByGroup.get(group.id) ?? []).map((m: any) => ({
+          id: m.profile.id,
+          first_name: m.profile.first_name,
+          last_name: m.profile.last_name ?? '',
+          avatar_url: m.profile.avatar_url,
+          invite_status: m.invite_status,
+        })),
+        created_at: group.created_at,
+      }));
     },
     enabled: isDemoMode() || (!!user && !!findId),
+    staleTime: 1000 * 60 * 5,
   });
 }
 
@@ -230,6 +238,7 @@ export function useShareCounts() {
       return counts;
     },
     enabled: !!user,
+    staleTime: 1000 * 60 * 5,
   });
 }
 
@@ -275,17 +284,26 @@ export function useSharedWithYou() {
       if (grpErr) throw grpErr;
       if (!groups?.length) return [];
 
-      const result: SharedFind[] = [];
-      for (const group of groups) {
-        const { data: members } = await supabase
-          .from('personal_group_members')
-          .select('user_id, invite_status, profile:profiles!personal_group_members_user_id_fkey(id, first_name, last_name, avatar_url)')
-          .eq('group_id', group.id);
+      // Batch-fetch all members for all shared groups in one query
+      const sharedGroupIds = groups.map((g: any) => g.id);
+      const { data: allSharedMembers } = await supabase
+        .from('personal_group_members')
+        .select('group_id, user_id, invite_status, profile:profiles!personal_group_members_user_id_fkey(id, first_name, last_name, avatar_url)')
+        .in('group_id', sharedGroupIds);
 
+      const sharedMembersByGroup = new Map<string, any[]>();
+      for (const m of allSharedMembers ?? []) {
+        const list = sharedMembersByGroup.get(m.group_id) ?? [];
+        list.push(m);
+        sharedMembersByGroup.set(m.group_id, list);
+      }
+
+      return groups.map((group: any) => {
+        const members = sharedMembersByGroup.get(group.id) ?? [];
         const find = group.find as any;
-        const creatorMember = (members ?? []).find((m: any) => m.user_id === group.creator_id) as any;
+        const creatorMember = members.find((m: any) => m.user_id === group.creator_id) as any;
 
-        result.push({
+        return {
           find: {
             id: find.id,
             title: find.title,
@@ -302,7 +320,7 @@ export function useSharedWithYou() {
             id: group.id,
             find_id: group.find_id,
             creator_id: group.creator_id,
-            members: (members ?? []).map((m: any) => ({
+            members: members.map((m: any) => ({
               id: m.profile.id,
               first_name: m.profile.first_name,
               last_name: m.profile.last_name ?? '',
@@ -314,12 +332,11 @@ export function useSharedWithYou() {
           sharedBy: creatorMember?.profile
             ? formatDisplayName(creatorMember.profile.first_name, creatorMember.profile.last_name)
             : 'Someone',
-        });
-      }
-
-      return result;
+        };
+      });
     },
     enabled: isDemoMode() || !!user,
+    staleTime: 1000 * 60 * 5,
   });
 }
 
@@ -350,12 +367,21 @@ export function usePersonalMessages(groupId: string) {
 
       const messageIds = messages.map((m) => m.id);
       const uid = user?.id;
+      const replyIds = messages.filter((m) => m.reply_to_id).map((m) => m.reply_to_id!);
 
-      // Fetch reactions
-      const { data: reactions } = await supabase
-        .from('personal_message_reactions')
-        .select('message_id, user_id, emoji')
-        .in('message_id', messageIds);
+      // Fetch reactions and parent messages in parallel
+      const [{ data: reactions }, { data: parents }] = await Promise.all([
+        supabase
+          .from('personal_message_reactions')
+          .select('message_id, user_id, emoji')
+          .in('message_id', messageIds),
+        replyIds.length
+          ? supabase
+              .from('personal_messages')
+              .select('id, content, user_id')
+              .in('id', replyIds)
+          : Promise.resolve({ data: [] as any[] }),
+      ]);
 
       const reactionMap = new Map<string, ReactionSummary[]>();
       for (const r of reactions ?? []) {
@@ -370,17 +396,9 @@ export function usePersonalMessages(groupId: string) {
         }
       }
 
-      // Fetch parent messages for replies
-      const replyIds = messages.filter((m) => m.reply_to_id).map((m) => m.reply_to_id!);
       const replyMap = new Map<string, { content: string; user_id: string }>();
-      if (replyIds.length) {
-        const { data: parents } = await supabase
-          .from('personal_messages')
-          .select('id, content, user_id')
-          .in('id', replyIds);
-        for (const p of parents ?? []) {
-          replyMap.set(p.id, { content: p.content, user_id: p.user_id });
-        }
+      for (const p of parents ?? []) {
+        replyMap.set(p.id, { content: p.content, user_id: p.user_id });
       }
 
       return messages.map((m) => ({
@@ -390,6 +408,7 @@ export function usePersonalMessages(groupId: string) {
       }));
     },
     enabled: !!groupId,
+    staleTime: 1000 * 60,
   });
 }
 
@@ -492,15 +511,24 @@ export function usePastPersonalSessions() {
           .order('created_at', { ascending: false });
 
         if (groups?.length) {
-          for (const group of groups) {
-            const { data: members } = await supabase
-              .from('personal_group_members')
-              .select('user_id, invite_status, profile:profiles!personal_group_members_user_id_fkey(id, first_name, last_name, avatar_url)')
-              .eq('group_id', group.id);
+          // Batch-fetch all members for all past groups in one query
+          const pastGroupIds = groups.map((g: any) => g.id);
+          const { data: allPastMembers } = await supabase
+            .from('personal_group_members')
+            .select('group_id, user_id, invite_status, profile:profiles!personal_group_members_user_id_fkey(id, first_name, last_name, avatar_url)')
+            .in('group_id', pastGroupIds);
 
+          const pastMembersByGroup = new Map<string, any[]>();
+          for (const m of allPastMembers ?? []) {
+            const list = pastMembersByGroup.get(m.group_id) ?? [];
+            list.push(m);
+            pastMembersByGroup.set(m.group_id, list);
+          }
+
+          for (const group of groups) {
             groupsByFindId.set(group.find_id, {
               group,
-              members: (members ?? []).map((m: any) => ({
+              members: (pastMembersByGroup.get(group.id) ?? []).map((m: any) => ({
                 id: m.profile.id,
                 first_name: m.profile.first_name,
                 last_name: m.profile.last_name ?? '',
@@ -585,6 +613,7 @@ export function usePastPersonalSessions() {
       return result;
     },
     enabled: isDemoMode() || !!user,
+    staleTime: 1000 * 60 * 30,
   });
 }
 
@@ -613,6 +642,7 @@ export function useFriends() {
       }));
     },
     enabled: isDemoMode() || !!user,
+    staleTime: 1000 * 60 * 5,
   });
 }
 
@@ -702,6 +732,7 @@ export function useSentFriendRequests() {
       }));
     },
     enabled: isDemoMode() || !!user,
+    staleTime: 1000 * 60 * 5,
   });
 }
 
@@ -730,6 +761,7 @@ export function usePendingFriendRequests() {
       }));
     },
     enabled: isDemoMode() || !!user,
+    staleTime: 1000 * 60 * 5,
   });
 }
 

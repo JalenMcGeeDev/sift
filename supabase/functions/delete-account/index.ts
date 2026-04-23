@@ -29,26 +29,26 @@ Deno.serve(async (req) => {
     // Messages are PRESERVED (user_id set to NULL via FK ON DELETE SET NULL)
     // so other users can still see the conversation thread.
 
-    // Delete this user's reactions and votes (these reference profiles with CASCADE)
-    await adminClient.from('group_message_reactions').delete().eq('user_id', user.id);
-    await adminClient.from('personal_message_reactions').delete().eq('user_id', user.id);
-    await adminClient.from('message_votes').delete().eq('voter_id', user.id);
-    await adminClient.from('friend_message_votes').delete().eq('voter_id', user.id);
-
-    // Delete group memberships, votes, deliveries, relationships
-    await adminClient.from('personal_group_members').delete().eq('user_id', user.id);
-    await adminClient.from('find_group_members').delete().eq('user_id', user.id);
-    await adminClient.from('post_session_votes').delete().eq('voter_id', user.id);
-    await adminClient.from('post_session_votes').delete().eq('target_id', user.id);
-    await adminClient.from('group_find_deliveries').delete().eq('user_id', user.id);
-    await adminClient.from('personal_find_deliveries').delete().eq('user_id', user.id);
-    await adminClient.from('friendships').delete().eq('user_id', user.id);
-    await adminClient.from('friendships').delete().eq('friend_id', user.id);
-    await adminClient.from('connections').delete().eq('user_id', user.id);
-    await adminClient.from('connections').delete().eq('connected_user_id', user.id);
-    await adminClient.from('push_tokens').delete().eq('user_id', user.id);
-    await adminClient.from('find_ratings').delete().eq('user_id', user.id);
-    await adminClient.from('find_reads').delete().eq('user_id', user.id);
+    // Delete all user-owned rows in parallel (all independent operations)
+    await Promise.all([
+      adminClient.from('group_message_reactions').delete().eq('user_id', user.id),
+      adminClient.from('personal_message_reactions').delete().eq('user_id', user.id),
+      adminClient.from('message_votes').delete().eq('voter_id', user.id),
+      adminClient.from('friend_message_votes').delete().eq('voter_id', user.id),
+      adminClient.from('personal_group_members').delete().eq('user_id', user.id),
+      adminClient.from('find_group_members').delete().eq('user_id', user.id),
+      adminClient.from('post_session_votes').delete().eq('voter_id', user.id),
+      adminClient.from('post_session_votes').delete().eq('target_id', user.id),
+      adminClient.from('group_find_deliveries').delete().eq('user_id', user.id),
+      adminClient.from('personal_find_deliveries').delete().eq('user_id', user.id),
+      adminClient.from('friendships').delete().eq('user_id', user.id),
+      adminClient.from('friendships').delete().eq('friend_id', user.id),
+      adminClient.from('connections').delete().eq('user_id', user.id),
+      adminClient.from('connections').delete().eq('connected_user_id', user.id),
+      adminClient.from('push_tokens').delete().eq('user_id', user.id),
+      adminClient.from('find_ratings').delete().eq('user_id', user.id),
+      adminClient.from('find_reads').delete().eq('user_id', user.id),
+    ]);
 
     // Delete profile row — messages' user_id will be set to NULL (ON DELETE SET NULL)
     const { error: profileErr } = await adminClient

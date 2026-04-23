@@ -1,4 +1,5 @@
 import { AvatarDisplay } from '@/components/AvatarPicker';
+import SiftLoader from '@/components/SiftLoader';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors, { palette } from '@/constants/Colors';
 import { useAuth } from '@/lib/auth';
@@ -34,8 +35,8 @@ export default function TodayScreen() {
   const { data: msgCountsMap } = useGroupMessageCounts();
   const rateFind = useRateFind();
 
-  const ratings = ratingsMap ?? new Map<string, number>();
-  const messageCounts = msgCountsMap ?? new Map<string, number>();
+  const ratings = ratingsMap instanceof Map ? ratingsMap : new Map<string, number>();
+  const messageCounts = msgCountsMap instanceof Map ? msgCountsMap : new Map<string, number>();
 
   // Star rating modal state
   const [ratingModalFindId, setRatingModalFindId] = useState<string | null>(null);
@@ -60,11 +61,7 @@ export default function TodayScreen() {
   });
 
   if (findLoading) {
-    return (
-      <View style={[styles.container, { backgroundColor: colors.bgPrimary }]}>
-        <Text style={[styles.loadingText, { color: colors.textTertiary }]}>Loading your finds...</Text>
-      </View>
-    );
+    return <SiftLoader message="Loading your finds..." />;
   }
 
   if (!find && !pastSessions?.length) {
@@ -80,7 +77,7 @@ export default function TodayScreen() {
     );
   }
 
-  const typeInfo = find ? CONTENT_TYPES[find.content_type] : null;
+  const typeInfo = find ? (CONTENT_TYPES[find.content_type as keyof typeof CONTENT_TYPES] ?? CONTENT_TYPES.article) : null;
 
   return (
     <>
@@ -197,7 +194,7 @@ export default function TodayScreen() {
 // ─── Group session history card ─────────────────────────────
 
 function GroupSessionCard({ session, colors, currentUserId, rating, responseCount, onRateTap }: { session: PastGroupSession; colors: any; currentUserId?: string; rating?: number; responseCount: number; onRateTap: (findId: string) => void }) {
-  const typeInfo = CONTENT_TYPES[session.find.content_type];
+  const typeInfo = CONTENT_TYPES[session.find.content_type as keyof typeof CONTENT_TYPES] ?? CONTENT_TYPES.article;
   const dateStr = new Date(session.date).toLocaleDateString('en-US', {
     month: 'short',
     day: 'numeric',

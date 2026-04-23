@@ -3,7 +3,7 @@
 export const CONTENT_TYPES = {
   article: { icon: '◉', label: 'Article', color: 'article' as const },
   video: { icon: '▶', label: 'Video', color: 'video' as const },
-  podcast: { icon: '◎', label: 'Podcast', color: 'podcast' as const },
+  podcast: { icon: '🎙', label: 'Podcast', color: 'podcast' as const },
 } as const;
 
 export type ContentType = keyof typeof CONTENT_TYPES;

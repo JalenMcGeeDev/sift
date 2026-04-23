@@ -539,6 +539,52 @@ async function fetchItems(source: ContentSource): Promise<FeedItem[]> {
   }
 }
 
+// ── Combined Fetch & Analyze (single HTTP request) ──────────
+
+interface FetchAnalysis {
+  articleText: string | null;
+  webviewOk: boolean;
+}
+
+async function fetchAndAnalyze(url: string): Promise<FetchAnalysis> {
+  try {
+    const res = await fetch(url, {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (compatible; Find/1.0)',
+        'Accept': 'text/html',
+      },
+      redirect: 'follow',
+    });
+
+    if (!res.ok) return { articleText: null, webviewOk: false };
+
+    // Check webview-blocking headers
+    const xfo = res.headers.get('x-frame-options')?.toLowerCase();
+    const csp = res.headers.get('content-security-policy') ?? '';
+    const headerBlocked = xfo === 'deny' || csp.includes("frame-ancestors 'none'");
+
+    const html = await res.text();
+    const isDead = detectDeadPage(html);
+
+    const webviewOk = !headerBlocked && !isDead;
+
+    // Article text extraction
+    let articleText: string | null = null;
+    if (!isDead && !detectPaywall(html)) {
+      const paragraphs = html.match(/<p[^>]*>([\s\S]*?)<\/p>/gi) ?? [];
+      const text = paragraphs
+        .map((p) => stripHtml(p))
+        .filter((t) => t.length > 40)
+        .join('\n\n');
+      articleText = text.length > 200 ? text.slice(0, 8000) : null;
+    }
+
+    return { articleText, webviewOk };
+  } catch {
+    return { articleText: null, webviewOk: false };
+  }
+}
+
 // ── Article Text Extraction ─────────────────────────────────
 
 async function extractArticleText(url: string): Promise<string | null> {
@@ -849,18 +895,30 @@ async function processItem(
   supabase: ReturnType<typeof createServiceClient>,
 ): Promise<boolean> {
   try {
+    // Podcasts are disabled — skip without scoring or inserting
+    if (item.content_type === 'podcast') {
+      console.log(`  Skipping (podcast disabled): ${item.title}`);
+      return false;
+    }
+
     // Block known paywalled domains at the URL level before any HTTP fetching
     if (isBlockedDomain(item.url)) {
       console.log(`  Skipping (blocked domain): ${item.title} — ${item.url}`);
       return false;
     }
 
-    // Extract content text
+    // Extract content text + webview compat (single fetch for articles)
     let contentText: string | null;
+    let webviewOk: boolean;
+
     if (item.content_type === 'video' || item.content_type === 'podcast') {
       contentText = getContentText(item, null);
+      // YouTube/podcast URLs always work in webview
+      webviewOk = true;
     } else {
-      contentText = await extractArticleText(item.url);
+      const analysis = await fetchAndAnalyze(item.url);
+      contentText = analysis.articleText;
+      webviewOk = analysis.webviewOk;
       if (!contentText) {
         console.log(`  Skipping (no extractable text, paywall, or dead page): ${item.title}`);
         return false;
@@ -872,11 +930,8 @@ async function processItem(
       return false;
     }
 
-    // Check webview compatibility + score concurrently
-    const [webviewOk, scoring] = await Promise.all([
-      checkWebviewCompat(item.url),
-      scoreCandidate(openaiKey, item.title, item.summary, contentText, source.category, item.content_type),
-    ]);
+    // Score content with OpenAI
+    const scoring = await scoreCandidate(openaiKey, item.title, item.summary, contentText, source.category, item.content_type);
 
     console.log(`  Scored "${item.title}": ${scoring.quality_score.toFixed(2)} (${scoring.suitable ? 'suitable' : 'not suitable'})`);
 

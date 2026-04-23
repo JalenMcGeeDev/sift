@@ -66,6 +66,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const fetchProfile = async (userId: string) => {
     console.log('[AUTH] fetchProfile called for:', userId, 'onboardingCompleteRef:', onboardingCompleteRef.current);
 
+    // Ensure isLoading is true for the full duration of the fetch.
+    // This prevents a window where isAuthenticated=true + profile=null (after
+    // a SIGNED_OUT → SIGNED_IN transition) causes needsOnboarding=true and
+    // the router incorrectly redirects a returning user to onboarding.
+    setIsLoading(true);
+
     // Safety net: if the query hangs for any reason, don't leave the app stuck
     const timeout = setTimeout(() => {
       console.warn('[AUTH] fetchProfile timed out after 10s, forcing isLoading=false');
@@ -92,27 +98,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         } else {
           setProfile(data);
         }
-        // For existing users who have completed onboarding, claim any pending invites
-        // (covers the case where someone invites an existing user by phone number)
+        // For existing users who have completed onboarding, claim any pending invites.
+        // Deferred with setTimeout so it doesn't block profile loading / app startup.
         if (data.onboarding_completed) {
-          supabase.rpc('claim_pending_invites').then(({ data: claimed, error: claimErr }) => {
-            if (claimErr) {
-              console.warn('[AUTH] Invite claim failed:', claimErr.message);
-            } else if (claimed && typeof claimed === 'object' && claimed.claimed > 0) {
-              console.log(`[AUTH] Claimed ${claimed.claimed} pending invite(s)`);
+          setTimeout(() => {
+            supabase.rpc('claim_pending_invites').then(({ data: claimed, error: claimErr }) => {
+              if (claimErr) {
+                console.warn('[AUTH] Invite claim failed:', claimErr.message);
+              } else if (claimed && typeof claimed === 'object' && claimed.claimed > 0) {
+                console.log(`[AUTH] Claimed ${claimed.claimed} pending invite(s)`);
 
-              // Notify inviters that their friend joined
-              if (claimed.inviter_ids?.length > 0 && data.first_name) {
-                supabase.functions.invoke('notify-friend', {
-                  body: {
-                    user_ids: claimed.inviter_ids,
-                    from_name: data.first_name,
-                    type: 'new_friend',
-                  },
-                }).catch((err: any) => console.warn('[AUTH] Notify failed:', err));
+                // Notify inviters that their friend joined
+                if (claimed.inviter_ids?.length > 0 && data.first_name) {
+                  supabase.functions.invoke('notify-friend', {
+                    body: {
+                      user_ids: claimed.inviter_ids,
+                      from_name: data.first_name,
+                      type: 'new_friend',
+                    },
+                  }).catch((err: any) => console.warn('[AUTH] Notify failed:', err));
+                }
               }
-            }
-          });
+            });
+          }, 2000);
         }
       } else {
         console.log('[AUTH] No profile row in DB — creating stub for onboarding');

@@ -139,26 +139,37 @@ Deno.serve(async (req) => {
   try {
     const supabase = createServiceClient();
 
-    // Fetch the oldest BATCH_SIZE verified finds — cycling through the pool each day
-    const { data: finds, error: fetchErr } = await supabase
+    // Optional body: { "full": true } to scan all verified finds in one pass
+    let full = false;
+    try {
+      const body = await req.json();
+      full = body?.full === true;
+    } catch { /* no body or non-JSON — use defaults */ }
+
+    // Fetch verified finds — full pass or oldest BATCH_SIZE (daily cycle)
+    let query = supabase
       .from('finds')
       .select('id, title, url')
       .eq('webview_verified', true)
-      .order('created_at', { ascending: true })
-      .limit(BATCH_SIZE);
+      .order('created_at', { ascending: true });
+
+    if (!full) query = query.limit(BATCH_SIZE);
+
+    const { data: finds, error: fetchErr } = await query;
 
     if (fetchErr) throw fetchErr;
     if (!finds || finds.length === 0) {
       return json({ message: 'No verified finds to check', checked: 0, dead: 0 });
     }
 
-    console.log(`Checking ${finds.length} finds (oldest first, batch of ${BATCH_SIZE})...`);
+    const concurrency = full ? 10 : 5;
+    console.log(`Checking ${finds.length} finds (${full ? 'full scan' : `batch of ${BATCH_SIZE}`}, concurrency ${concurrency})...`);
 
     const dead: { id: string; title: string; url: string }[] = [];
 
-    // Process 5 URLs concurrently — max 5 batches × 8s = 40s well under 60s limit
-    for (let i = 0; i < finds.length; i += 5) {
-      const batch = finds.slice(i, i + 5);
+    // Process URLs concurrently
+    for (let i = 0; i < finds.length; i += concurrency) {
+      const batch = finds.slice(i, i + concurrency);
       const results = await Promise.all(
         batch.map(async (find) => {
           const alive = await isStillAlive(find.url);

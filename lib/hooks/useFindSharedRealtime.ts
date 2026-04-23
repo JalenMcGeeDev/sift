@@ -47,31 +47,21 @@ export function useFindSharedRealtime(
 
           if (!onFindShared) return;
 
-          // Look up the group to get the find_id
+          // Single joined query instead of 3 separate lookups
           const { data: group } = await supabase
             .from('personal_groups')
-            .select('find_id, creator_id')
+            .select(`
+              find_id,
+              find:finds!inner (title),
+              sharer:profiles!personal_groups_creator_id_fkey (first_name)
+            `)
             .eq('id', row.group_id)
             .single();
 
           if (!group) return;
 
-          // Fetch find title and sharer name in parallel
-          const [findResult, sharerResult] = await Promise.all([
-            supabase
-              .from('finds')
-              .select('title')
-              .eq('id', group.find_id)
-              .single(),
-            supabase
-              .from('profiles')
-              .select('first_name')
-              .eq('id', row.invited_by)
-              .single(),
-          ]);
-
-          const findTitle = findResult.data?.title ?? 'a find';
-          const sharerName = sharerResult.data?.first_name ?? 'Someone';
+          const findTitle = (group.find as any)?.title ?? 'a find';
+          const sharerName = (group.sharer as any)?.first_name ?? 'Someone';
 
           onFindShared(sharerName, findTitle, group.find_id);
         },

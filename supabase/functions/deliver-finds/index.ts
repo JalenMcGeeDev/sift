@@ -40,7 +40,7 @@ function distributeUsers<T>(items: T[], bucketCount: number): T[][] {
   return buckets;
 }
 
-/** Send Expo push notifications to a list of user IDs */
+/** Send Expo push notifications to a list of user IDs and persist to notifications table */
 async function sendPushNotifications(
   supabase: ReturnType<typeof createServiceClient>,
   userIds: string[],
@@ -57,31 +57,46 @@ async function sendPushNotifications(
 
   if (!tokens?.length) {
     console.log(`No push tokens found for ${userIds.length} user(s)`);
-    return;
+  } else {
+    const messages = tokens.map((t: { token: string }) => ({
+      to: t.token,
+      sound: 'default',
+      title,
+      body,
+      ...(data ? { data } : {}),
+    }));
+
+    // Expo push API accepts batches of up to 100
+    for (let i = 0; i < messages.length; i += 100) {
+      const batch = messages.slice(i, i + 100);
+      try {
+        const res = await fetch('https://exp.host/--/api/v2/push/send', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(batch),
+        });
+        const result = await res.json();
+        console.log(`Push batch sent (${batch.length}):`, JSON.stringify(result.data?.length ?? result));
+      } catch (err) {
+        console.error('Push send error:', err);
+      }
+    }
   }
 
-  const messages = tokens.map((t: { token: string }) => ({
-    to: t.token,
-    sound: 'default',
-    title,
-    body,
-    ...(data ? { data } : {}),
+  // Persist to notifications table
+  const notifType = (data?.type as string) || 'new_finds';
+  const rows = userIds.map((uid) => ({
+    user_id: uid,
+    type: notifType,
+    payload: { title, body, ...data },
   }));
 
-  // Expo push API accepts batches of up to 100
-  for (let i = 0; i < messages.length; i += 100) {
-    const batch = messages.slice(i, i + 100);
-    try {
-      const res = await fetch('https://exp.host/--/api/v2/push/send', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(batch),
-      });
-      const result = await res.json();
-      console.log(`Push batch sent (${batch.length}):`, JSON.stringify(result.data?.length ?? result));
-    } catch (err) {
-      console.error('Push send error:', err);
-    }
+  const { error: notifErr } = await supabase
+    .from('notifications')
+    .insert(rows);
+
+  if (notifErr) {
+    console.error('Notification insert error:', notifErr.message);
   }
 }
 
@@ -143,6 +158,35 @@ Deno.serve(async (req) => {
     );
     console.log(`${recentlyDeliveredGroup.size} user(s) on group cooldown (delivered in last 1-2 days)`);
 
+    // Pre-fetch users and interest map once (instead of per-category)
+    const { data: allUsers, error: usersErr } = await supabase
+      .from('profiles')
+      .select('id, interests')
+      .eq('onboarding_completed', true)
+      .eq('is_access_gated', false);
+
+    if (usersErr) throw usersErr;
+
+    const { data: interestRows } = await supabase
+      .from('interests')
+      .select('id, category');
+    const interestCategoryMap = new Map<string, string>(
+      (interestRows ?? []).map((r: { id: string; category: string }) => [r.id, r.category])
+    );
+
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+
+    // Pre-fetch existing personal deliveries for today
+    const { data: existingAllPersonalDeliveries } = await supabase
+      .from('personal_find_deliveries')
+      .select('user_id')
+      .gte('delivered_at', todayStart.toISOString());
+
+    const alreadyDeliveredPersonal = new Set(
+      (existingAllPersonalDeliveries ?? []).map((d: { user_id: string }) => d.user_id)
+    );
+
     // 2. For each category with candidates, find matching users
     for (const [category, categoryCandidates] of byCategory) {
       // Split candidates: even indices → group pool, odd → personal pool
@@ -156,31 +200,9 @@ Deno.serve(async (req) => {
       // Track published find IDs for potential reuse in personal deliveries
       const publishedFindIds = new Map<string, string>();
 
-      // Find users who have this category in their interests
-      const { data: users, error: usersErr } = await supabase
-        .from('profiles')
-        .select('id, interests')
-        .eq('onboarding_completed', true)
-        .eq('is_access_gated', false);
+      if (!allUsers?.length) continue;
 
-      if (usersErr) throw usersErr;
-      if (!users?.length) continue;
-
-      // Filter to users whose interests include this category.
-      // interests are stored as IDs (e.g. "tech-1"); resolve to category by
-      // checking the interest ID prefix against the category name, or by
-      // direct category match on the interests table mapping.
-      // Interest IDs follow the pattern "<category-prefix>-<n>", and the
-      // interests table maps id -> category (e.g. "tech-1" -> "technology").
-      // We resolve by fetching the category map once and using it.
-      const { data: interestRows } = await supabase
-        .from('interests')
-        .select('id, category');
-      const interestCategoryMap = new Map<string, string>(
-        (interestRows ?? []).map((r: { id: string; category: string }) => [r.id, r.category])
-      );
-
-      const typedUsers = users as { id: string; interests: string[] }[];
+      const typedUsers = allUsers as { id: string; interests: string[] }[];
       const matchingUsers = typedUsers.filter((u) =>
         u.interests.some((i) => interestCategoryMap.get(i) === category)
       );
@@ -189,9 +211,6 @@ Deno.serve(async (req) => {
         console.log(`No users matched for category: ${category}`);
         continue;
       }
-
-      const todayStart = new Date();
-      todayStart.setHours(0, 0, 0, 0);
 
       // ── Group deliveries ─────────────────────────────────
 
@@ -245,37 +264,40 @@ Deno.serve(async (req) => {
           const shuffled = shuffleArray(bucketUsers.map((u) => u.id));
           const groupedUserIds: string[] = [];
 
+          // Batch: build all group inserts, then insert all at once
+          const groupInserts: { find_id: string; closes_at: string }[] = [];
+          const memberBatches: string[][] = [];
           for (let i = 0; i + 2 < shuffled.length; i += 3) {
-            const groupMembers = shuffled.slice(i, i + 3);
+            groupInserts.push({ find_id: groupFind.id, closes_at: chatClosesAt });
+            memberBatches.push(shuffled.slice(i, i + 3));
+          }
 
-            const { data: group, error: grpErr } = await supabase
+          if (groupInserts.length) {
+            const { data: groups, error: grpErr } = await supabase
               .from('find_groups')
-              .insert({
-                find_id: groupFind.id,
-                closes_at: chatClosesAt,
-              })
-              .select()
-              .single();
+              .insert(groupInserts)
+              .select();
 
-            if (grpErr) {
-              console.error(`Group creation error: ${grpErr.message}`);
-              continue;
-            }
-
-            const memberInserts = (groupMembers as string[]).map((userId) => ({
-              group_id: group.id,
-              user_id: userId,
-            }));
-
-            const { error: memErr } = await supabase
-              .from('find_group_members')
-              .insert(memberInserts);
-
-            if (memErr) {
-              console.error(`Group member insert error: ${memErr.message}`);
+            if (grpErr || !groups?.length) {
+              console.error(`Group creation error: ${grpErr?.message}`);
             } else {
-              groupsFormed++;
-              groupedUserIds.push(...groupMembers);
+              const allMemberInserts: { group_id: string; user_id: string }[] = [];
+              for (let gi = 0; gi < groups.length; gi++) {
+                for (const userId of memberBatches[gi]) {
+                  allMemberInserts.push({ group_id: groups[gi].id, user_id: userId });
+                }
+                groupedUserIds.push(...memberBatches[gi]);
+              }
+
+              const { error: memErr } = await supabase
+                .from('find_group_members')
+                .insert(allMemberInserts);
+
+              if (memErr) {
+                console.error(`Group member insert error: ${memErr.message}`);
+              } else {
+                groupsFormed += groups.length;
+              }
             }
           }
 
@@ -324,15 +346,6 @@ Deno.serve(async (req) => {
 
       // ── Personal deliveries ───────────────────────────────
 
-      const { data: existingPersonalDeliveries } = await supabase
-        .from('personal_find_deliveries')
-        .select('user_id')
-        .gte('delivered_at', todayStart.toISOString());
-
-      const alreadyDeliveredPersonal = new Set(
-        (existingPersonalDeliveries ?? []).map((d: { user_id: string }) => d.user_id)
-      );
-
       const eligiblePersonalUsers = matchingUsers.filter(
         (u) => !alreadyDeliveredPersonal.has(u.id) && !deliveredPersonalThisRun.has(u.id)
       );
@@ -344,10 +357,6 @@ Deno.serve(async (req) => {
         const personalBuckets = distributeUsers(eligiblePersonalUsers, numPersonalFinds);
 
         console.log(`Distributing ${eligiblePersonalUsers.length} personal users across ${numPersonalFinds} finds for "${category}"`);
-
-        const groupPushUsers = new Set(
-          eligibleGroupUsers?.map((u: { id: string }) => u.id) ?? []
-        );
 
         for (let bi = 0; bi < personalBuckets.length; bi++) {
           const bucketUsers = personalBuckets[bi];
@@ -414,18 +423,13 @@ Deno.serve(async (req) => {
             for (const u of safeBucketUsers) deliveredPersonalThisRun.add(u.id);
             console.log(`  Delivered personal find "${candidate.title}" to ${safeBucketUsers.length} users${isReuse ? ' (reused)' : ''}`);
 
-            const personalOnlyUsers = safeBucketUsers
-              .map((u) => u.id)
-              .filter((id) => !groupPushUsers.has(id));
-            if (personalOnlyUsers.length) {
-              await sendPushNotifications(
-                supabase,
-                personalOnlyUsers,
-                'Your daily Find is here ✨',
-                candidate.title,
-                { type: 'daily_find', find_id: personalFindId },
-              );
-            }
+            await sendPushNotifications(
+              supabase,
+              safeBucketUsers.map((u) => u.id),
+              'A personal Find just for you 🔍',
+              candidate.title,
+              { type: 'daily_find', find_id: personalFindId },
+            );
           }
         }
       }

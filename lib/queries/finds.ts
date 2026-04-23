@@ -351,12 +351,12 @@ export function useReadFinds() {
 
   return useQuery({
     queryKey: ['read-finds'],
-    queryFn: async (): Promise<Set<string>> => {
+    queryFn: async (): Promise<string[]> => {
       if (isDemoMode()) {
         const raw = await AsyncStorage.getItem(DEMO_READ_KEY);
-        return new Set(raw ? JSON.parse(raw) : []);
+        return raw ? JSON.parse(raw) : [];
       }
-      if (!user) return new Set();
+      if (!user) return [];
 
       const { data, error } = await supabase
         .from('find_reads')
@@ -366,7 +366,7 @@ export function useReadFinds() {
         .limit(500);
 
       if (error) throw error;
-      return new Set((data ?? []).map((r: { find_id: string }) => r.find_id));
+      return (data ?? []).map((r: { find_id: string }) => r.find_id);
     },
     enabled: isDemoMode() || !!user,
     staleTime: 1000 * 60 * 5,
@@ -378,12 +378,10 @@ export function useMarkFindAsRead() {
   const queryClient = useQueryClient();
 
   return async (findId: string) => {
-    // Optimistic update
-    queryClient.setQueryData<Set<string>>(['read-finds'], (prev) => {
-      // Guard against {} from persisted cache JSON deserialization (Set → {} after round-trip)
-      const next = prev instanceof Set ? new Set(prev) : new Set<string>();
-      next.add(findId);
-      return next;
+    // Optimistic update — stored as string[] so it survives JSON round-trip in persisted cache
+    queryClient.setQueryData<string[]>(['read-finds'], (prev) => {
+      const ids = Array.isArray(prev) ? prev : [];
+      return ids.includes(findId) ? ids : [...ids, findId];
     });
 
     if (isDemoMode()) {
